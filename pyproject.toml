@@ -39,7 +39,7 @@ dev = [
 ]
 
 [project.scripts]
-caecus = "caecus.main:main"
+caecus = "caecus.ui.app:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

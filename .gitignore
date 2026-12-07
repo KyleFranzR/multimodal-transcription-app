@@ -11,8 +11,6 @@ caecus/models/*
 !caecus/models/.gitkeep
 
 # Storage & temp files
-caecus/storage/*
-!caecus/storage/.gitkeep
 storage/*
 !storage/.gitkeep
 !storage/samples/

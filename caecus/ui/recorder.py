@@ -121,20 +121,34 @@ def load_choice():
     if want:
         return want
 
-    try:
-        settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
-        return settings.get("mic", "")
-    except (OSError, ValueError, TypeError):
-        return ""
+    return str(load_setting("mic", ""))
 
 
 def save_choice(name):
     """Save the selected microphone name."""
+    save_setting("mic", name)
+
+
+def load_setting(key, default=None):
+    """Return one saved setting from the settings file."""
     try:
-        SETTINGS.write_text(
-            json.dumps({"mic": name}),
-            encoding="utf-8",
-        )
+        settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        return settings.get(key, default) if isinstance(settings, dict) else default
+    except (OSError, ValueError, TypeError):
+        return default
+
+
+def save_setting(key, value):
+    """Save one setting, keeping the others already in the settings file."""
+    try:
+        settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        if not isinstance(settings, dict):
+            settings = {}
+    except (OSError, ValueError, TypeError):
+        settings = {}
+    settings[key] = value
+    try:
+        SETTINGS.write_text(json.dumps(settings), encoding="utf-8")
     except OSError:
         pass
 

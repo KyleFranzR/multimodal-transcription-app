@@ -11,38 +11,6 @@ Transcribes spoken speech and files such as documents, image, video, and audio.
 
 ---
 
-## Project Structure
-
-```text
-multimodal-transcription-app/
-├── caecus/
-│   ├── bin/                    # Platform binaries / Tesseract OCR executables
-│   ├── gui/
-│   │   └── app.py              # Touchscreen CustomTkinter GUI
-│   │   └── preview_dialog.py
-│   ├── models/                 # Sherpa-ONNX ASR model directories (.onnx)
-│   ├── processors/             # File ingestion modules
-│   │   ├── audio.py
-│   │   ├── document.py
-│   │   ├── image.py
-│   │   └── video.py
-│   ├── services/               # Core engine services
-│   │   ├── engine.py           # Sherpa-ONNX ASR engine manager
-│   │   └── recorder.py         # Audio stream recorder
-│   ├── storage/                # Processing cache & temporary storage
-│   ├── utils/                  # Utility functions
-│   ├── __init__.py
-│   ├── config.py               # Centralized pathing & runtime configurations
-│   └── main.py                 # Primary application entry point
-├── storage/                    # Root-level data/media storage
-├── .gitignore
-├── LICENSE
-├── pyproject.toml              # Build & dependency metadata
-└── README.md                   # Documentation
-```
-
----
-
 ## System Requirements
 
 * **Hardware:** Raspberry Pi 5 (or x86_64 Windows/Linux host for development).
@@ -119,7 +87,7 @@ caecus/models/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-480ms-int8
 
 5. **Run the app: (with New UI)**
 ```bash
-   python -m caecus.ui.app
+   python main.py
 ```
 
 6. **Microphone (Speak option):**
@@ -131,28 +99,29 @@ caecus/models/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-480ms-int8
 
 ## Usage
 
-Run these from the project root with the virtual environment active (after `pip install -e .`). Both interfaces start in fullscreen kiosk mode; press `Ctrl+Alt+Q` to exit.
+Run these from the project root with the virtual environment active (after `pip install -e .`). The app starts in fullscreen kiosk mode; press `Ctrl+Alt+Q` to exit.
 
-| Interface | Command | Notes |
-|---|---|---|
-| **New GUI** (guided Attach, Preview, Edit text flow, follows the Figma design) | `python -m caecus.ui.app` | In development |
-| **Old GUI** (single screen with live microphone transcription) | `python -m caecus.main` | Also available as the `caecus` command |
+```bash
+python main.py
+```
 
-To test in a window instead of fullscreen, set `CAECUS_GEOMETRY`, for example `CAECUS_GEOMETRY=1024x600 python -m caecus.ui.app`.
+`python -m caecus.ui.app` and the `caecus` command start the same app.
+
+To test in a window instead of fullscreen, set `CAECUS_GEOMETRY`, for example `CAECUS_GEOMETRY=1024x600 python main.py`.
 
 ### Feature status
 
-| Feature | Old GUI | New GUI |
-|---|---|---|
-| Live microphone transcription | Yes | Planned |
-| Image, document and audio files | Yes | Yes |
-| Video files | Yes | Yes (still-frame preview, playback planned) |
-| Preview before converting | Side panel | Full-screen step |
-| Copy and save the text | No | Yes |
-| Typed text input | No | Yes |
-| Braille output | Placeholder | Planned |
+| Feature | Status |
+|---|---|
+| Live microphone transcription | Planned |
+| Image, document and audio files | Yes |
+| Video files | Yes (still-frame preview, playback planned) |
+| Preview before converting | Full-screen step |
+| Copy and save the text | Yes |
+| Typed text input | Yes |
+| Braille output | Planned |
 
-Audio preview in the new GUI plays through `ffplay` (`sudo apt install ffmpeg` on Raspberry Pi OS).
+Audio preview plays through `ffplay` (`sudo apt install ffmpeg` on Raspberry Pi OS).
 
 ---
 

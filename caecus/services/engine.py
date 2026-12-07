@@ -9,7 +9,7 @@ import sherpa_onnx
 class ASRService:
     def __init__(
         self,
-        model_dir_name: str = "sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-480ms-int8",
+        model_dir_name: str = "filipino",
     ):
         self.package_root = Path(__file__).resolve().parents[1]
         self.model_dir = self.package_root / "models" / model_dir_name

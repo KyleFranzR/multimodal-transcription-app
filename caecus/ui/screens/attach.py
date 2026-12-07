@@ -8,6 +8,7 @@ from caecus.ui.screens.base import Screen
 from caecus.ui.widgets import Card, make_tappable, primary_button, secondary_button
 
 from caecus.ui.player import fmt_time
+from caecus.ui.services import DEFAULT_LANGUAGE, LANGUAGES, load_language, save_language
 
 PLACEHOLDER = "Type or paste text here..."
 DEFAULT_MIC = "System default"
@@ -93,7 +94,15 @@ class AttachScreen(Screen):
             dropdown_font=T.font(12), fg_color=T.BG, button_color=T.BORDER,
             button_hover_color=T.PRIMARY_TINT, text_color=T.TEXT, command=self._on_mic)
         self._mic_menu.pack(side="right")
-        primary_button(self._idle, "Speak", self._speak).pack(fill="x", padx=12, pady=(0, 12))
+        speak_row = ctk.CTkFrame(self._idle, fg_color="transparent")
+        speak_row.pack(fill="x", padx=12, pady=(0, 12))
+        self._lang_menu = ctk.CTkOptionMenu(
+            speak_row, values=list(LANGUAGES), width=100, height=44, font=T.font(13),
+            dropdown_font=T.font(13), fg_color=T.BG, button_color=T.BORDER,
+            button_hover_color=T.PRIMARY_TINT, text_color=T.TEXT, command=self._on_language)
+        self._lang_menu.set(DEFAULT_LANGUAGE)
+        self._lang_menu.pack(side="left", padx=(0, 8))
+        primary_button(speak_row, "Speak", self._speak).pack(side="left", fill="x", expand=True)
 
         # recording: timer + Stop
         self._rec = ctk.CTkFrame(card, fg_color="transparent")
@@ -146,16 +155,47 @@ class AttachScreen(Screen):
         self._placeholder_on = False
         self._entry_focus_out()
         self._load_mics()
+        self._load_language()
         self.refresh_status()
 
+    def _language(self):
+        choice = self._lang_menu.get()
+        return choice if choice in LANGUAGES else DEFAULT_LANGUAGE
+
     def refresh_status(self):
-        t = self.app.transcriber
-        if t.asr_state == "error":
-            self.app.status.set(f"Speech engine failed to load: {t.asr_error}"[:150], "error")
-        elif t.asr_state == "ready":
-            self.app.status.set("Ready for import  |  Speech engine ready", "ok")
+        t, lang = self.app.transcriber, self._language()
+        state = t.state(lang)
+        if state == "error":
+            self.app.status.set(f"{lang} speech engine failed to load: {t.error(lang)}"[:150], "error")
+        elif state == "ready":
+            self.app.status.set(f"Ready for import  |  {lang} speech engine ready", "ok")
         else:
-            self.app.status.set("Loading speech engine...  |  Documents, images and typed text are ready", "warn")
+            self.app.status.set(f"Loading {lang} speech engine...  |  Documents, images and typed text are ready",
+                                "warn")
+
+    def _load_language(self):
+        self._lang_menu.set(load_language())
+        self._ensure_language_loaded()
+
+    def _on_language(self, choice):
+        save_language(choice)
+        self._ensure_language_loaded()
+        if self._recorder is None:
+            self.refresh_status()
+
+    def _ensure_language_loaded(self):
+        """Load the chosen language's model in the background and update the status when it is done."""
+        lang = self._language()
+        t = self.app.transcriber
+        t.start_loading(lang)
+        if t.state(lang) == "loading":
+            self.after(300, self._watch_loading, lang)
+
+    def _watch_loading(self, lang):
+        if self.app.transcriber.state(lang) == "loading":
+            self.after(300, self._watch_loading, lang)
+        elif self._recorder is None and self._language() == lang and self.app._current is self:
+            self.refresh_status()
 
     def _browse(self, kind, types):
         path = filedialog.askopenfilename(
@@ -176,6 +216,7 @@ class AttachScreen(Screen):
             self.app.status.set(f"Cannot start recording: {exc}"[:150], "error")
             return
         self._recorder = rec
+        self._rec_language = self._language()
         self._rec_timer.configure(text="00:00")
         self._idle.pack_forget()
         self._rec.pack(fill="both", expand=True, padx=3, pady=3)
@@ -221,7 +262,7 @@ class AttachScreen(Screen):
         if path is None or rec.elapsed() < 0.5:
             self.app.status.set("Recording was too short, please try again", "warn")
             return
-        self.app.show("preview", path=str(path), kind="audio")
+        self.app.show("preview", path=str(path), kind="audio", language=self._rec_language)
 
     def on_hide(self):
         # umalis sa screen habang nagre-record: itapon ang recording
