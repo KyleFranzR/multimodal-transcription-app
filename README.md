@@ -5,8 +5,9 @@ Transcribes spoken speech and files such as documents, image, video, and audio.
 
 ## Features
 
-* **Real-Time Audio Streaming:** Low-latency live microphone transcription via `sherpa-onnx`.
-* **Multimodal File Processing:** Supports documents (`.docx`, `.pdf`), images (`.png`, `.jpg`, `.bmp` via Tesseract OCR), audio files (`.wav`, `.mp3`), and video files (`.mp4`, `.mov`).
+* **Speech Transcription:** Record from a microphone and transcribe in Filipino or English via `sherpa-onnx`.
+* **Multimodal File Processing:** Supports documents (`.txt`, `.docx`, `.pdf`), images (`.png`, `.jpg`, `.jpeg`, `.bmp` via Tesseract OCR), audio files (`.mp3`, `.ogg`), and video files (`.mp4`, `.mov`).
+* **Grade 2 Braille:** Converts the text to contracted English or Filipino braille.
 * **Fully Offline & Edge-Native:** Designed for local inference with zero cloud dependency.
 
 ---
@@ -14,7 +15,7 @@ Transcribes spoken speech and files such as documents, image, video, and audio.
 ## System Requirements
 
 * **Hardware:** Raspberry Pi 5 (or x86_64 Windows/Linux host for development).
-* **OS:** Raspberry Pi OS 64-bit (Bookworm) or Linux / Windows.
+* **OS:** Raspberry Pi OS 64-bit (Bookworm or newer) or Linux / Windows.
 * **Python:** `>= 3.10`
 
 ---
@@ -32,14 +33,16 @@ Because large binaries and models are excluded from version control, you must pl
 caecus/bin/Tesseract-OCR/
 ```
 
-### 2. Sherpa-ONNX Speech Model
+### 2. Sherpa-ONNX Speech Models
 
-1. Download [sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-480ms-int8.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-480ms-int8.tar.bz2).
-2. Extract the archive into `caecus/models/` so the path looks like this:
+Use any speech models you like for Filipino and English. Extract each one into its own folder:
 
 ```text
-caecus/models/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-480ms-int8/
+caecus/models/filipino/
+caecus/models/english/
 ```
+
+Each model must be a sherpa-onnx **streaming transducer**, with its encoder, decoder and joiner `.onnx` files and `tokens.txt` directly inside the folder (not in a subfolder). Pre-built models are listed in the [sherpa-onnx releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models). Check the licence of the model you choose.
 
 ### 3. liblouis (Grade 2 braille)
 
@@ -69,8 +72,8 @@ On the Braille screen, **Auto** picks English or Filipino for each paragraph; ch
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/KyleFranzR/caecus.git
-   cd caecus
+   git clone https://github.com/KyleFranzR/multimodal-transcription-app.git
+   cd multimodal-transcription-app
    ```
 
 2. **Create and activate a virtual environment:**
@@ -81,13 +84,10 @@ On the Braille screen, **Auto** picks English or Filipino for each paragraph; ch
 
 3. **Install the project along with its dependencies using `pip`:**
    ```bash
-   pip install .
-   ```
-
-   *For editable development mode:*
-   ```bash
    pip install -e .
    ```
+
+   Use the editable (`-e`) install: the app looks for the models and binaries inside the project folder.
 
 4. **Install the system packages (not installed by pip):**
 

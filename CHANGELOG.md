@@ -22,6 +22,7 @@
 ### Removed
 * The old GUI (`caecus/gui/`, `caecus/main.py`) with its recorder and storage helpers.
 * Committed build output (`build/`, `caecus.egg-info/`).
+* The unused `ffpyplayer` dependency.
 
 ### Setup notes
 * Braille output needs liblouis (see the README). Filipino needs version 3.28 or newer, and Raspberry Pi OS Bookworm packages 3.24.
