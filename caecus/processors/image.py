@@ -5,6 +5,9 @@ import pytesseract
 
 import config
 
+# Cap OpenMP threads on Raspberry Pi 5 to keep 2 cores open for the GUI
+os.environ["OMP_THREAD_LIMIT"] = "2"
+
 
 def configure_tesseract():
     """Point pytesseract at the Tesseract found by config. Also used for scanned PDFs."""

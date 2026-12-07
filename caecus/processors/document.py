@@ -1,4 +1,3 @@
-import os
 from io import BytesIO
 from pathlib import Path
 import docx
@@ -7,9 +6,6 @@ import pytesseract
 from PIL import Image
 
 from caecus.processors.image import configure_tesseract
-
-# Cap OpenMP threads on Raspberry Pi 5 to keep 2 cores open for the GUI
-os.environ["OMP_THREAD_LIMIT"] = "2"
 
 
 class DocumentProcessor:

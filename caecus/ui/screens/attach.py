@@ -225,14 +225,16 @@ class AttachScreen(Screen):
         if secs >= MAX_RECORD_SECONDS:
             self._stop_recording()
             return
-        self._speak_button.configure(text=f"Stop  {fmt_time(secs)}")
+        label = f"Stop  {fmt_time(secs)}"
+        if self._speak_button.cget("text") != label:
+            self._speak_button.configure(text=label)
         self._show_spoken(self._dictation.text)
         lang = self._dictation.language
         if self.app.transcriber.state(lang) == "ready":
             self.app.status.set("Listening...  Press Stop when you are done", "warn")
         else:
             self.app.status.set(f"Recording...  Words appear once the {lang} speech engine has loaded", "warn")
-        self._rec_after = self.after(100, self._tick)
+        self._rec_after = self.after(200, self._tick)
 
     def _cancel_timer(self):
         if self._rec_after is not None:
@@ -296,7 +298,7 @@ class AttachScreen(Screen):
         job = self._dictation
         if not job.done:
             self._show_spoken(job.text)
-            self._rec_after = self.after(100, self._wait_for_text)
+            self._rec_after = self.after(200, self._wait_for_text)
             return
         self._rec_after = None
         self._show_spoken(job.text)

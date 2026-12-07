@@ -140,8 +140,12 @@ class StatusBar(ctk.CTkFrame):
         self._dot.pack(side="left", padx=(int(16 * T.SCALE), int(6 * T.SCALE)))
         self._label = ctk.CTkLabel(self, text="", font=T.font(12), text_color=T.MUTED, anchor="w")
         self._label.pack(side="left", fill="x", expand=True, pady=2)
+        self._shown = None
 
     def set(self, text, level="info"):
+        if (text, level) == self._shown:
+            return  # redrawing costs CPU on the Pi
+        self._shown = (text, level)
         self._dot.set_color(self.COLORS.get(level, T.PRIMARY))
         self._label.configure(text=text)
 

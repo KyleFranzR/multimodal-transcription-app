@@ -14,8 +14,10 @@ import tkinter as tk
 from PIL import Image, ImageOps, ImageTk
 
 MAX_TEXT_CHARS = 3000
+MAX_IMAGE_PIXELS = 16_000_000  # largest zoomed picture to build; more can exhaust the Pi's memory
 import cv2
 import numpy as np
+cv2.setNumThreads(1)  # more threads only add CPU load when resizing small preview frames
 VIDEO_BOX = (480, 150)  # fixed preview size (logical px, 16:9)
 HEADINGS = {
     "image": ("Preview image", "Check your attachment before converting."),
@@ -90,6 +92,8 @@ class PreviewScreen(Screen):
             return
 
         img = self._image_original
+        limit = (MAX_IMAGE_PIXELS / (img.width * img.height)) ** 0.5
+        self._image_zoom = min(self._image_zoom, limit)
         width = max(1, int(img.width * self._image_zoom))
         height = max(1, int(img.height * self._image_zoom))
 
@@ -203,6 +207,9 @@ class PreviewScreen(Screen):
     def on_hide(self):
         self._close_pdf()
         self._close_media()
+        # free the full-size picture
+        self.__dict__.pop("_image_original", None)
+        self.__dict__.pop("_image_photo", None)
 
     def _close_pdf(self):
         if self._pdf is not None:
@@ -292,8 +299,6 @@ class PreviewScreen(Screen):
         self._image_canvas.bind(
             "<Configure>", self._on_image_canvas_resize
         )
-
-        self._draw_image()
 
     
     def _render_pdf(self, size, doc=None, label="PDF document"):
@@ -668,7 +673,7 @@ class PreviewScreen(Screen):
             row=0, column=3, padx=(0, 12))
         ctk.CTkLabel(self.body, text="Play to check the recording, then convert when you're ready.",
                      font=T.font(12), text_color=T.MUTED).pack(pady=(2, 0))
-        self._was_playing = False
+        self._was_playing, self._shown_step = False, None
         self._poll_id = self.after(100, self._poll_audio)
         self.app.repaint_soon()
 
@@ -699,16 +704,23 @@ class PreviewScreen(Screen):
             except Exception as exc:
                 self.app.status.set(f"Cannot seek: {exc}"[:150], "error")
 
+    def _show_position(self, pos, duration):
+        """Move the slider, clock and waveform, at most 5 times per second of audio."""
+        step = (int(pos * 5), pos >= duration)  # always show the very end
+        if step == self._shown_step:
+            return
+        self._shown_step = step
+        if not self._dragging:
+            self.slider.set(min(pos, duration))
+        if self.wave is not None:
+            self.wave.set_progress(pos / duration if duration else 0.0)
+        self.elapsed.configure(text=fmt_time(pos))
+
     def _poll_audio(self):
         player = self._player
         if player is None:
             return
-        pos = player.position()
-        if not self._dragging:
-            self.slider.set(min(pos, player.duration))
-        if self.wave is not None:
-            self.wave.set_progress(pos / player.duration if player.duration else 0.0)
-        self.elapsed.configure(text=fmt_time(pos))
+        self._show_position(player.position(), player.duration)
         if self._was_playing and not player.playing:  # reached the end, or ffplay failed
             player.pause()
             self._set_play_ui(False)
@@ -765,7 +777,7 @@ class PreviewScreen(Screen):
             row=0, column=3, padx=(0, 8))
         self.audio_state = ctk.CTkLabel(controls, text="Paused", font=T.font(12), text_color=T.MUTED)
         self.audio_state.grid(row=0, column=4, padx=(0, 12))
-        self._was_playing = False
+        self._was_playing, self._shown_step = False, None
         self._poll_id = self.after(33, self._poll_video)
         self.app.repaint_soon()
 
@@ -777,7 +789,7 @@ class PreviewScreen(Screen):
         if idx == self._last_frame:
             return
         gap = idx - self._last_frame
-        if self._last_frame >= 0 and 0 < gap <= 6:
+        if self._last_frame >= 0 and 0 < gap <= max(6, int(self._fps)):
             for _ in range(gap - 1):  # skip frames we are behind on
                 cap.grab()
         else:
@@ -830,9 +842,7 @@ class PreviewScreen(Screen):
         if player is None:
             return
         pos = self.slider.get() if self._dragging else player.position()
-        if not self._dragging:
-            self.slider.set(min(pos, player.duration))
-        self.elapsed.configure(text=fmt_time(pos))
+        self._show_position(pos, player.duration)
         self._show_frame(int(pos * self._fps))
         if self._was_playing and not player.playing:  # reached the end, or ffplay failed
             player.pause()

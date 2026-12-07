@@ -15,6 +15,7 @@
 * Speech models are loaded from `caecus/models/filipino/` and `caecus/models/english/`.
 * Braille line and page counts use the same wrapping as the embosser output.
 * Scanned PDF pages are shrunk to at most 2400 px before OCR (was 1200 px), which reads small print far better but takes longer.
+* Less work on the Raspberry Pi: only the selected speech model loads at start, a spoken recording is transcribed once instead of twice, paused previews no longer redraw constantly, video preview resizes on a single thread, and very large photos can no longer be zoomed until memory runs out.
 
 ### Fixed
 * Audio and video transcripts no longer lose the end of the last word.

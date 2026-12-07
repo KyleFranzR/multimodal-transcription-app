@@ -41,15 +41,6 @@ class Transcriber:
         self._errors = {}
         self._threads = {}
 
-    # The default language's state, used by the app's start-up status checks.
-    @property
-    def asr_state(self):
-        return self.state(DEFAULT_LANGUAGE)
-
-    @property
-    def asr_error(self):
-        return self.error(DEFAULT_LANGUAGE)
-
     def state(self, language=DEFAULT_LANGUAGE):
         return self._states.get(language, "idle")
 

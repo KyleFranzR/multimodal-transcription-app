@@ -48,8 +48,6 @@ class CaecusApp(ctk.CTk):
         self._current = None
         self.show("attach")
         self.after(1500, self._repaint)
-        self.transcriber.start_loading()
-        self.after(300, self._check_asr)
 
     def _build_chrome(self):
         self.grid_columnconfigure(0, weight=1)
@@ -104,12 +102,6 @@ class CaecusApp(ctk.CTk):
             current.on_hide()
         self.transcriber.wait_until_loaded()
         self.destroy()
-
-    def _check_asr(self):
-        if self.transcriber.asr_state in ("idle", "loading"):
-            self.after(300, self._check_asr)
-        elif self._current is not None and self._current.name == "attach":
-            self._current.refresh_status()
 
     def repaint_soon(self):
         self.after(60, self._repaint)
