@@ -35,7 +35,7 @@ caecus/bin/Tesseract-OCR/
 
 ### 2. Sherpa-ONNX Speech Models
 
-Use any speech models you like for Filipino and English. Extract each one into its own folder:
+Use any speech models you like for Filipino and English. Extract each one into its folder, which is already in the repository:
 
 ```text
 caecus/models/filipino/

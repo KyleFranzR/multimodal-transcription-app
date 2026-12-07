@@ -7,6 +7,7 @@
 * **Auto / English / Filipino** choice on the Braille screen. Auto picks a language per paragraph by counting common words.
 * Speech language menu (Filipino or English) on the Import and Preview screens. The choice is saved.
 * `main.py` launcher in the project root.
+* Empty `caecus/models/filipino/` and `caecus/models/english/` folders for the speech models.
 
 ### Changed
 * The `caecus` command now starts the new GUI.

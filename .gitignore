@@ -9,6 +9,13 @@ caecus/bin/*
 !caecus/bin/.gitkeep
 caecus/models/*
 !caecus/models/.gitkeep
+# Keep the two model folders, but not the models inside them
+!caecus/models/filipino/
+caecus/models/filipino/*
+!caecus/models/filipino/.gitkeep
+!caecus/models/english/
+caecus/models/english/*
+!caecus/models/english/.gitkeep
 
 # Storage & temp files
 storage/*
