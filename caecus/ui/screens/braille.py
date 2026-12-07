@@ -2,82 +2,23 @@ from pathlib import Path
 from tkinter import filedialog
 
 import customtkinter as ctk
-import re
 
+from caecus.processors import braille
 from caecus.ui import theme as T
 from caecus.ui.screens.base import Screen
 from caecus.ui.widgets import Card, primary_button, secondary_button
 
 from caecus.ui import embosser
-from caecus.ui.embosser import CELLS_PER_LINE, LINES_PER_PAGE
 
-_LET = dict(zip("abcdefghijklmnopqrstuvwxyz", "⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵"))
-_NUM = dict(zip("1234567890", "⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚"))
-_PUNCT = {",": "⠂", ";": "⠆", ":": "⠒", ".": "⠲", "!": "⠖", "?": "⠦", "'": "⠄", "’": "⠄", "‘": "⠄",
-          "-": "⠤", "–": "⠠⠤", "—": "⠐⠠⠤", "(": "⠐⠣", ")": "⠐⠜", "“": "⠦", "”": "⠴",
-          "/": "⠸⠌", "…": "⠲⠲⠲"}
-_NUMBER_SIGN, _CAPITAL, _CAPITAL_WORD, _LETTER_SIGN = "⠼", "⠠", "⠠⠠", "⠰"
+GRADE = "Grade 2"
+LANGUAGE_CHOICES = {"Auto": braille.AUTO, "English": braille.ENGLISH, "Filipino": braille.FILIPINO}
 
 
-GRADE = "Grade 1"
+def layout_stats(text):
+    """Cells, lines and pages, wrapped the same way as for the embosser."""
+    pages = embosser.paginate(text)
+    return len(text.replace("\n", "")), sum(map(len, pages)), len(pages)
 
-
-def layout_stats(braille):
-    """Cells, lines and pages if the text is word-wrapped at CELLS_PER_LINE."""
-    cells = len(braille.replace("\n", ""))
-    lines = 0
-    for para in braille.split("\n"):
-        lines += 1
-        cur = 0
-        for word in para.split(" "):
-            n = len(word)
-            if cur == 0:
-                cur = n
-            elif cur + 1 + n <= CELLS_PER_LINE:
-                cur += 1 + n
-            else:
-                lines += 1
-                cur = n
-            while cur > CELLS_PER_LINE:  # salitang mas mahaba pa sa isang linya
-                lines += 1
-                cur -= CELLS_PER_LINE
-    pages = max(1, -(-lines // LINES_PER_PAGE))
-    return cells, lines, pages
-
-def to_braille(text):
-    
-    """TODO: input Braille translator here!. String output"""
-     #raise NotImplementedError("braille translator is not connected yet")
-    """Basic Grade 1 (uncontracted) English braille, as Unicode braille characters."""
-    out, in_number = [], False
-    tokens = re.findall(r"[A-Za-z]+|\d|\s|.", text, flags=re.S)
-    for i, tok in enumerate(tokens):
-        prev = tokens[i - 1] if i else ""
-        nxt = tokens[i + 1] if i + 1 < len(tokens) else ""
-        if tok[0].isalpha() and tok.isascii():
-            if in_number and tok[0].lower() in "abcdefghij":
-                out.append(_LETTER_SIGN)  # a-j right after a number would read as digits
-            in_number = False
-            if len(tok) > 1 and tok.isupper():
-                out.append(_CAPITAL_WORD)
-                out.append("".join(_LET[c] for c in tok.lower()))
-            else:
-                out.append("".join((_CAPITAL if c.isupper() else "") + _LET[c.lower()] for c in tok))
-        elif tok in _NUM:
-            if not in_number:
-                out.append(_NUMBER_SIGN)
-                in_number = True
-            out.append(_NUM[tok])
-        elif tok in (".", ",") and in_number and nxt in _NUM:
-            out.append(_PUNCT[tok])  # decimal point / thousands comma stays in the number
-        elif tok == '"':
-            in_number = False
-            opening = (not prev) or prev.isspace() or prev in "([{"
-            out.append("⠦" if opening else "⠴")
-        else:
-            in_number = False
-            out.append(_PUNCT.get(tok, tok))  # spaces/newlines pass through; unknown symbols stay as-is
-    return "".join(out)
 
 class BrailleScreen(Screen):
     name = "braille"
@@ -87,6 +28,7 @@ class BrailleScreen(Screen):
 
     def build(self):
         self._source, self._text_in = "", ""
+        self._used = []
         ws = self.workspace
         ws.grid_columnconfigure(0, weight=1)
         ws.grid_rowconfigure(0, weight=1)
@@ -100,9 +42,14 @@ class BrailleScreen(Screen):
         head.grid_columnconfigure(0, weight=1)
         self.source_label = ctk.CTkLabel(head, text="", font=T.font(13), text_color=T.MUTED, anchor="w")
         self.source_label.grid(row=0, column=0, sticky="w")
+        self.language = ctk.CTkSegmentedButton(
+            head, values=list(LANGUAGE_CHOICES), font=T.font(13), command=lambda _v: self._convert(),
+            fg_color=T.BAR, unselected_color=T.BAR, unselected_hover_color=T.BORDER,
+            selected_color=T.PRIMARY_TINT, selected_hover_color=T.PRIMARY_TINT, text_color=T.TEXT)
+        self.language.set("Auto")
+        self.language.grid(row=0, column=1, sticky="e", padx=(0, 12))
         self.output_label = ctk.CTkLabel(head, text="Braille output", font=T.font(13), text_color=T.PRIMARY)
-        self.output_label.grid(row=0, column=1, sticky="e")
-
+        self.output_label.grid(row=0, column=2, sticky="e")
 
         ctk.CTkFrame(card, fg_color=T.BORDER, height=1, corner_radius=0).grid(row=1, column=0, sticky="ew")
         self.box = ctk.CTkTextbox(card, wrap="word", fg_color=T.CARD, text_color=T.TEXT,
@@ -121,14 +68,25 @@ class BrailleScreen(Screen):
         secondary_button(self.actions, "Convert another", self._again, width=170).grid(row=0, column=5)
 
     def on_show(self, text="", source="", **ctx):
+        if text != self._text_in:
+            self.language.set("Auto")  # a language picked for one text does not carry over
         self._source, self._text_in = source, text
         self.source_label.configure(text="" if source == "Typed text" else f"From {source}")
+        self._convert()
+
+    def _convert(self):
         self.box.configure(state="normal")
         self.box.delete("1.0", "end")
         try:
-            self.box.insert("1.0", to_braille(text))
+            output, self._used, skipped = braille.translate(
+                self._text_in, LANGUAGE_CHOICES[self.language.get()])
+            self.box.insert("1.0", output)
             self._ok = True
-            self.app.status.set("Braille conversion complete", "ok")
+            if skipped:
+                self.app.status.set(f"Converted, but skipped characters with no braille sign: "
+                                    f"{' '.join(skipped)}"[:150], "warn")
+            else:
+                self.app.status.set("Braille conversion complete", "ok")
         except Exception as exc:
             self._ok = False
             self.box.insert("1.0", f"Could not convert to braille ({exc})")
@@ -141,8 +99,9 @@ class BrailleScreen(Screen):
             self.output_label.configure(text="Braille output")
             return
         cells, lines, pages = layout_stats(self._braille())
+        languages = " + ".join(braille.LANGUAGE_NAMES[code] for code in self._used)
         self.output_label.configure(
-            text=f"Braille output  |  {GRADE}  |  {cells} cells  |  {lines} lines  |  "
+            text=f"{GRADE} {languages}  |  {cells} cells  |  {lines} lines  |  "
                  f"{pages} page{'s' if pages != 1 else ''}")
 
     def _braille(self):
@@ -165,8 +124,12 @@ class BrailleScreen(Screen):
         if not path:
             return
         try:
-            Path(path).write_text(self._braille(), encoding="utf-8")
-        except OSError as exc:
+            if Path(path).suffix.lower() == ".brf":
+                data = braille.to_brf(embosser.paginate(self._braille())).encode("ascii")
+            else:
+                data = self._braille().encode("utf-8")
+            Path(path).write_bytes(data)
+        except (OSError, braille.BrailleError) as exc:
             self.app.status.set(f"Could not save: {exc}"[:150], "error")
             return
         self.app.last_dir = str(Path(path).parent)

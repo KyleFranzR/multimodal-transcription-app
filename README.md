@@ -41,6 +41,28 @@ caecus/bin/Tesseract-OCR/
 caecus/models/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-480ms-int8/
 ```
 
+### 3. liblouis (Grade 2 braille)
+
+Braille output is contracted (Grade 2): Unified English Braille (`en-ueb-g2.ctb`) and Filipino (`fil-g2.ctb`). The Filipino table needs liblouis **3.28 or newer**.
+
+* **Windows:** download `liblouis-<version>-win64.zip` from the [liblouis releases](https://github.com/liblouis/liblouis/releases) (use `win32` for 32-bit Python) and extract it so the paths are:
+
+```text
+caecus/bin/liblouis/bin/liblouis.dll
+caecus/bin/liblouis/share/liblouis/tables/
+```
+
+* **Raspberry Pi OS Trixie or newer:** `sudo apt install liblouis20 liblouis-data`
+* **Raspberry Pi OS Bookworm:** the packaged version (3.24) has no Filipino table. Build a newer release from its source `.tar.gz` into the project (replace `/path/to/project`):
+
+```bash
+sudo apt install build-essential
+./configure --enable-ucs4 --prefix=/path/to/project/caecus/bin/liblouis
+make && make install
+```
+
+On the Braille screen, **Auto** picks English or Filipino for each paragraph; choose one of them to force it. Saving as `.brf` writes embosser-ready ASCII braille, and `.txt` writes Unicode braille.
+
 ---
 
 ## Installation
@@ -119,7 +141,7 @@ To test in a window instead of fullscreen, set `CAECUS_GEOMETRY`, for example `C
 | Preview before converting | Full-screen step |
 | Copy and save the text | Yes |
 | Typed text input | Yes |
-| Braille output | Planned |
+| Braille output | Grade 2, English and Filipino |
 
 Audio preview plays through `ffplay` (`sudo apt install ffmpeg` on Raspberry Pi OS).
 
