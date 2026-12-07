@@ -86,6 +86,10 @@ class Transcriber:
             self._errors[language] = str(exc)
             self._states[language] = "error"
 
+    def recognizer(self, language):
+        """The loaded speech recognizer, for live dictation."""
+        return self._get("audio", language).asr_service.recognizer
+
     def _get(self, kind, language):
         if kind in ("audio", "video"):
             if self.state(language) != "ready":

@@ -114,8 +114,11 @@ On the Braille screen, **Auto** picks English or Filipino for each paragraph; ch
 
 6. **Microphone (Speak option):**
 
-   On the Import screen, pick your microphone from the dropdown beside *Transcribe speech*.
+   On the Import screen, pick your microphone from the dropdown beside *Speak or type*.
    Leave it on *System default* to use the system's default input device.
+
+   Press **Speak** and the words appear in the text box as you talk. Press **Stop**, correct the
+   text if needed, then press **Use this text**.
 
 ---
 
@@ -135,7 +138,7 @@ To test in a window instead of fullscreen, set `CAECUS_GEOMETRY`, for example `C
 
 | Feature | Status |
 |---|---|
-| Live microphone transcription | Planned |
+| Live microphone transcription | Yes |
 | Image, document and audio files | Yes |
 | Video files | Yes (still-frame preview, playback planned) |
 | Preview before converting | Full-screen step |

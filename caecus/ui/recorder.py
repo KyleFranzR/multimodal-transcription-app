@@ -229,6 +229,7 @@ class Recorder:
         self._raw_file = None
         self._raw_path = None
         self._chunks = []
+        self._read_pos = 0
         self._start = 0.0
         self._final = 0.0
         self.last_status = ""
@@ -247,6 +248,7 @@ class Recorder:
             return
 
         self._chunks = []
+        self._read_pos = 0
         self.last_status = ""
 
         choice = load_choice()
@@ -332,6 +334,26 @@ class Recorder:
             self._stream.close()
             self._stream = None
             raise
+
+    def read_new(self):
+        """Return the int16 audio captured since the last call, while still recording."""
+        empty = np.zeros(0, dtype=np.int16)
+        raw_path = self._raw_path
+
+        if raw_path is not None:  # PipeWire: read what was appended to the raw file
+            try:
+                with open(raw_path, "rb") as raw:
+                    raw.seek(self._read_pos)
+                    data = raw.read()
+            except OSError:
+                return empty
+            data = data[: len(data) // 2 * 2]
+            self._read_pos += len(data)
+            return np.frombuffer(data, dtype=np.int16)
+
+        chunks = self._chunks[self._read_pos:]
+        self._read_pos += len(chunks)
+        return np.concatenate(chunks).reshape(-1) if chunks else empty
 
     def stop(self):
         """Stop recording and return the saved WAV file path."""

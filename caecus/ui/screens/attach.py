@@ -10,7 +10,7 @@ from caecus.ui.widgets import Card, make_tappable, primary_button, secondary_but
 from caecus.ui.player import fmt_time
 from caecus.ui.services import DEFAULT_LANGUAGE, LANGUAGES, load_language, save_language
 
-PLACEHOLDER = "Type or paste text here..."
+PLACEHOLDER = "Type, paste, or press Speak..."
 DEFAULT_MIC = "System default"
 
 MAX_RECORD_SECONDS = 120  # auto stopper recording
@@ -50,9 +50,7 @@ class AttachScreen(Screen):
         right = ctk.CTkFrame(ws, fg_color="transparent")
         right.grid(row=0, column=1, sticky="nsew")
         right.grid_columnconfigure(0, weight=1)
-        right.grid_rowconfigure(0, weight=106, uniform="right")
-        right.grid_rowconfigure(1, weight=158, uniform="right")
-        self._speech_card(right)
+        right.grid_rowconfigure(0, weight=1)
         self._text_card(right)
 
         self.actions.grid_columnconfigure(1, weight=1)
@@ -77,70 +75,55 @@ class AttachScreen(Screen):
         fmt.pack(fill="x", padx=14, pady=(6, 0))
         make_tappable(lambda k=kind, t=types: self._browse(k, t), card, top, browse, name, fmt)
 
-    def _speech_card(self, parent):
+    def _text_card(self, parent):
+        """One card for both ways of entering text: typing and speaking."""
         card = Card(parent)
-        card.grid(row=0, column=0, sticky="nsew", pady=(0, 6))
+        card.grid(row=0, column=0, sticky="nsew")
         card.pack_propagate(False)  # huwag baguhin ang laki ng card ayon sa laman
         self._recorder, self._rec_after = None, None
+        self._dictation, self._base_text = None, ""
 
-        # idle: ang dating itsura
-        self._idle = ctk.CTkFrame(card, fg_color="transparent")
-        mic_row = ctk.CTkFrame(self._idle, fg_color="transparent")
-        mic_row.pack(fill="x", padx=12, pady=(12, 6))
-        ctk.CTkLabel(mic_row, text="Transcribe speech", font=T.font(13), text_color=T.MUTED,
+        mic_row = ctk.CTkFrame(card, fg_color="transparent")
+        mic_row.pack(side="top", fill="x", padx=12, pady=(12, 6))
+        ctk.CTkLabel(mic_row, text="Speak or type", font=T.font(14, "bold"), text_color=T.TEXT,
                      anchor="w").pack(side="left")
         self._mic_menu = ctk.CTkOptionMenu(
-            mic_row, values=[DEFAULT_MIC], width=170, height=26, font=T.font(11),
+            mic_row, values=[DEFAULT_MIC], width=150, height=26, font=T.font(11),
             dropdown_font=T.font(12), fg_color=T.BG, button_color=T.BORDER,
             button_hover_color=T.PRIMARY_TINT, text_color=T.TEXT, command=self._on_mic)
         self._mic_menu.pack(side="right")
-        speak_row = ctk.CTkFrame(self._idle, fg_color="transparent")
-        speak_row.pack(fill="x", padx=12, pady=(0, 12))
+
+        # Pack the buttons from the bottom first so the text box only takes the space left over.
+        self._use_button = secondary_button(card, "Use this text", self._use_typed)
+        self._use_button.pack(side="bottom", fill="x", padx=12, pady=(0, 12))
+        speak_row = ctk.CTkFrame(card, fg_color="transparent")
+        speak_row.pack(side="bottom", fill="x", padx=12, pady=8)
         self._lang_menu = ctk.CTkOptionMenu(
             speak_row, values=list(LANGUAGES), width=100, height=44, font=T.font(13),
             dropdown_font=T.font(13), fg_color=T.BG, button_color=T.BORDER,
             button_hover_color=T.PRIMARY_TINT, text_color=T.TEXT, command=self._on_language)
         self._lang_menu.set(DEFAULT_LANGUAGE)
         self._lang_menu.pack(side="left", padx=(0, 8))
-        primary_button(speak_row, "Speak", self._speak).pack(side="left", fill="x", expand=True)
+        self._speak_button = primary_button(speak_row, "Speak", self._speak)
+        self._speak_button.pack(side="left", fill="x", expand=True)
 
-        # recording: timer + Stop
-        self._rec = ctk.CTkFrame(card, fg_color="transparent")
-        top = ctk.CTkFrame(self._rec, fg_color="transparent")
-        top.pack(fill="x", padx=12, pady=(12, 6))
-        ctk.CTkLabel(top, text="Recording...", font=T.font(13), text_color=T.DANGER,
-                     anchor="w").pack(side="left")
-        self._rec_timer = ctk.CTkLabel(top, text="00:00", font=T.font(16, "bold"), text_color=T.TEXT)
-        self._rec_timer.pack(side="right")
-        ctk.CTkButton(self._rec, text="Stop", command=self._stop_recording, height=44, corner_radius=8,
-                      fg_color=T.DANGER, hover_color="#8F2B2B", text_color="#FFFFFF",
-                      font=T.font(15, "bold")).pack(fill="x", padx=12, pady=(0, 12))
-
-        self._idle.pack(fill="both", expand=True, padx=3, pady=3)
-
-    def _text_card(self, parent):
-        card = Card(parent)
-        card.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
-        ctk.CTkLabel(card, text="Type text", font=T.font(14, "bold"), text_color=T.TEXT,
-                     anchor="w").pack(fill="x", padx=12, pady=(12, 6))
         self.entry = ctk.CTkTextbox(card, height=48, wrap="word", fg_color=T.BG, border_width=1,
                                     border_color=T.BORDER, text_color=T.MUTED, font=T.font(13))
-        self.entry.pack(fill="x", padx=12)
+        self.entry.pack(side="top", fill="both", expand=True, padx=12)
         self._placeholder_on = True
         self.entry.insert("1.0", PLACEHOLDER)
         self.entry.bind("<FocusIn>", self._entry_focus_in, add="+")
         self.entry.bind("<FocusOut>", self._entry_focus_out, add="+")
-        secondary_button(card, "Use typed text", self._use_typed).pack(fill="x", padx=12, pady=(8, 12))
 
     # ---- placeholder handling -----------------------------------------
     def _entry_focus_in(self, _event=None):
-        if self._placeholder_on:
+        if self._placeholder_on and self._dictation is None:
             self.entry.delete("1.0", "end")
             self.entry.configure(text_color=T.TEXT)
             self._placeholder_on = False
 
     def _entry_focus_out(self, _event=None):
-        if not self.entry.get("1.0", "end-1c").strip():
+        if self._dictation is None and not self.entry.get("1.0", "end-1c").strip():
             self.entry.delete("1.0", "end")
             self.entry.insert("1.0", PLACEHOLDER)
             self.entry.configure(text_color=T.MUTED)
@@ -180,7 +163,7 @@ class AttachScreen(Screen):
     def _on_language(self, choice):
         save_language(choice)
         self._ensure_language_loaded()
-        if self._recorder is None:
+        if self._dictation is None:
             self.refresh_status()
 
     def _ensure_language_loaded(self):
@@ -194,7 +177,7 @@ class AttachScreen(Screen):
     def _watch_loading(self, lang):
         if self.app.transcriber.state(lang) == "loading":
             self.after(300, self._watch_loading, lang)
-        elif self._recorder is None and self._language() == lang and self.app._current is self:
+        elif self._dictation is None and self._language() == lang and self.app._current is self:
             self.refresh_status()
 
     def _browse(self, kind, types):
@@ -206,21 +189,31 @@ class AttachScreen(Screen):
         self.app.show("preview", path=path, kind=kind)
 
     def _speak(self):
+        """The Speak button: starts a recording, or stops the one that is running."""
         if self._recorder is not None:
+            self._stop_recording()
+            return
+        if self._dictation is not None:
+            return  # still finishing the previous recording
+        lang = self._language()
+        self._ensure_language_loaded()
+        if self.app.transcriber.state(lang) == "error":
+            self.refresh_status()
             return
         try:
+            from caecus.ui.dictation import Dictation
             from caecus.ui.recorder import Recorder
             rec = Recorder()
             rec.start()
         except Exception as exc:
             self.app.status.set(f"Cannot start recording: {exc}"[:150], "error")
             return
+        self._base_text = self._typed_text().rstrip()
         self._recorder = rec
-        self._rec_language = self._language()
-        self._rec_timer.configure(text="00:00")
-        self._idle.pack_forget()
-        self._rec.pack(fill="both", expand=True, padx=3, pady=3)
-        self.app.status.set("Recording...  Press Stop when you are done", "warn")
+        self._dictation = Dictation(rec, self.app.transcriber, lang)
+        self._set_busy(True)
+        self._show_spoken("")
+        self._speak_button.configure(text="Stop  00:00", fg_color=T.DANGER, hover_color="#8F2B2B")
         self.app.repaint_soon()
         self._tick()
 
@@ -229,10 +222,16 @@ class AttachScreen(Screen):
         if rec is None:
             return
         secs = rec.elapsed()
-        self._rec_timer.configure(text=fmt_time(secs))
         if secs >= MAX_RECORD_SECONDS:
             self._stop_recording()
             return
+        self._speak_button.configure(text=f"Stop  {fmt_time(secs)}")
+        self._show_spoken(self._dictation.text)
+        lang = self._dictation.language
+        if self.app.transcriber.state(lang) == "ready":
+            self.app.status.set("Listening...  Press Stop when you are done", "warn")
+        else:
+            self.app.status.set(f"Recording...  Words appear once the {lang} speech engine has loaded", "warn")
         self._rec_after = self.after(100, self._tick)
 
     def _cancel_timer(self):
@@ -243,26 +242,71 @@ class AttachScreen(Screen):
                 pass
             self._rec_after = None
 
+    def _show_spoken(self, spoken):
+        """Show the text that was already in the box followed by the spoken words."""
+        text = " ".join(part for part in (self._base_text, spoken) if part)
+        if not self._placeholder_on and self.entry.get("1.0", "end-1c") == text:
+            return
+        self.entry.configure(state="normal", text_color=T.TEXT)
+        self.entry.delete("1.0", "end")
+        self.entry.insert("1.0", text)
+        self.entry.see("end")
+        self._placeholder_on = False
+        if self._dictation is not None:
+            self.entry.configure(state="disabled")  # no typing while words are coming in
+
+    def _set_busy(self, busy):
+        state = "disabled" if busy else "normal"
+        for widget in (self._mic_menu, self._lang_menu, self._use_button, self.entry):
+            widget.configure(state=state)
+
     def _show_idle(self):
-        self._rec.pack_forget()
-        self._idle.pack(fill="both", expand=True, padx=3, pady=3)
+        self._dictation = None
+        self._set_busy(False)
+        self._speak_button.configure(text="Speak", state="normal", fg_color=T.PRIMARY,
+                                     hover_color=T.PRIMARY_HOVER)
+        if not self._placeholder_on and self.app.focus_get() is not self.entry._textbox:
+            self._entry_focus_out()  # bring the placeholder back if the box is empty
         self.app.repaint_soon()
 
     def _stop_recording(self):
         rec, self._recorder = self._recorder, None
         self._cancel_timer()
-        self._show_idle()
         if rec is None:
             return
+        path, problem = None, ""
         try:
             path = rec.stop()
         except Exception as exc:
-            self.app.status.set(f"Could not save the recording: {exc}"[:150], "error")
+            problem = f"Could not save the recording: {exc}"[:150]
+        if not problem and (path is None or rec.elapsed() < 0.5):
+            problem = "Recording was too short, please try again"
+        if problem:
+            self._dictation.cancel()
+            self._show_spoken("")
+            self._show_idle()
+            self.app.status.set(problem, "error" if problem.startswith("Could") else "warn")
             return
-        if path is None or rec.elapsed() < 0.5:
-            self.app.status.set("Recording was too short, please try again", "warn")
+        self._dictation.finish(path)
+        self._speak_button.configure(text="Transcribing...", state="disabled")
+        self.app.status.set("Finishing the transcription...", "warn")
+        self._wait_for_text()
+
+    def _wait_for_text(self):
+        job = self._dictation
+        if not job.done:
+            self._show_spoken(job.text)
+            self._rec_after = self.after(100, self._wait_for_text)
             return
-        self.app.show("preview", path=str(path), kind="audio", language=self._rec_language)
+        self._rec_after = None
+        self._show_spoken(job.text)
+        self._show_idle()
+        if job.error:
+            self.app.status.set(f"Transcription failed: {job.error}"[:150], "error")
+        elif not job.text:
+            self.app.status.set("No speech was recognised, please try again", "warn")
+        else:
+            self.app.status.set("Speech added  |  Check the text, then press Use this text", "ok")
 
     def on_hide(self):
         # umalis sa screen habang nagre-record: itapon ang recording
@@ -273,6 +317,8 @@ class AttachScreen(Screen):
                 rec.cancel()
             except Exception:
                 pass
+        if self._dictation is not None:
+            self._dictation.cancel()
         self._show_idle()
 
     def _use_typed(self):

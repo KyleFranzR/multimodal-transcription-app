@@ -10,6 +10,7 @@
 * Empty `caecus/models/filipino/` and `caecus/models/english/` folders for the speech models.
 
 ### Changed
+* Speaking and typing share one box on the Import screen. Words appear as you speak, and a recording no longer opens the Preview screen.
 * The `caecus` command now starts the new GUI.
 * Speech models are loaded from `caecus/models/filipino/` and `caecus/models/english/`.
 * Braille line and page counts use the same wrapping as the embosser output.

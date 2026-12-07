@@ -162,13 +162,12 @@ class PreviewScreen(Screen):
             self._draw_image()
 
     # ---- lifecycle -----------------------------------------------------
-    def on_show(self, path=None, kind=None, language=None, **ctx):
+    def on_show(self, path=None, kind=None, **ctx):
         self._close_pdf()
         self._close_media()
         self._task = None
         self.path, self.kind = Path(path), kind
-        # Recordings carry the language chosen on the Import screen; imported files use the saved choice.
-        self.language = language if language in LANGUAGES else load_language()
+        self.language = load_language()
         if kind in ("audio", "video"):
             self.lang_menu.set(self.language)
             self.lang_box.grid(row=0, column=1, sticky="e", padx=12)
