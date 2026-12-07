@@ -5,7 +5,6 @@ import customtkinter as ctk
 
 from caecus.ui import theme as T
 from caecus.ui.screens.base import Screen
-from caecus.ui.widgets import Card, primary_button, secondary_button
 from caecus.ui.widgets import Card, enable_undo, primary_button, secondary_button
 
 class EditScreen(Screen):

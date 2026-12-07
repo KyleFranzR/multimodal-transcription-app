@@ -6,6 +6,8 @@ import pypdf
 import pytesseract
 from PIL import Image
 
+from caecus.processors.image import configure_tesseract
+
 # Cap OpenMP threads on Raspberry Pi 5 to keep 2 cores open for the GUI
 os.environ["OMP_THREAD_LIMIT"] = "2"
 
@@ -13,6 +15,7 @@ os.environ["OMP_THREAD_LIMIT"] = "2"
 class DocumentProcessor:
     def __init__(self):
         self.supported_extensions = {".docx", ".pdf", ".txt"}
+        configure_tesseract()
 
     def process(self, file_path: str, progress_callback=None, is_cancelled=None) -> str:
         path = Path(file_path)
@@ -92,9 +95,10 @@ class DocumentProcessor:
                     try:
                         img = Image.open(BytesIO(img_obj.data))
 
-                        # 1. Downscale to max 1200px (Saves massive CPU cycles on Pi 5)
-                        if max(img.size) > 1200:
-                            img.thumbnail((1200, 1200), Image.Resampling.BILINEAR)
+                        # 1. Downscale very large scans to save CPU on Pi 5. Going much
+                        #    below 2400px garbles small print on a full page.
+                        if max(img.size) > 2400:
+                            img.thumbnail((2400, 2400), Image.Resampling.BILINEAR)
 
                         # 2. Convert to Grayscale
                         if img.mode != "L":
@@ -107,8 +111,11 @@ class DocumentProcessor:
 
                         if txt:
                             ocr_text.append(txt)
+                    except pytesseract.TesseractNotFoundError:
+                        # Without this the PDF would just look empty
+                        raise RuntimeError("Tesseract is not installed, so scanned PDF pages cannot be read")
                     except Exception:
-                        pass
+                        pass  # one unreadable image should not stop the document
                 extracted = "\n".join(ocr_text)
 
             if extracted and extracted.strip():

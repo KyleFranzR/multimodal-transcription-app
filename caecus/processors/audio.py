@@ -43,4 +43,5 @@ class AudioProcessor:
                 processed_ratio = min(1.0, (offset + len(chunk)) / total_samples)
                 progress_callback(processed_ratio)
 
-        return self.asr_service.recognizer.get_result(stream).strip()
+        # Flush the last audio frames, otherwise the final word gets cut off
+        return self.asr_service.finish_stream(stream, config.SAMPLE_RATE)

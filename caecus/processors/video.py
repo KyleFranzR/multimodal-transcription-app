@@ -54,7 +54,8 @@ class VideoProcessor:
                 if progress_callback:
                     progress_callback(min(1.0, (offset + len(chunk)) / total_samples))
 
-            return self.asr_service.recognizer.get_result(stream).strip()
+            # Flush the last audio frames, otherwise the final word gets cut off
+            return self.asr_service.finish_stream(stream, config.SAMPLE_RATE)
 
         finally:
             if os.path.exists(temp_wav):

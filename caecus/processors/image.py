@@ -6,16 +6,18 @@ import pytesseract
 import config
 
 
+def configure_tesseract():
+    """Point pytesseract at the Tesseract found by config. Also used for scanned PDFs."""
+    if config.TESSERACT_CMD and config.TESSERACT_CMD.exists():
+        pytesseract.pytesseract.tesseract_cmd = str(config.TESSERACT_CMD)
+        if config.TESSDATA_PREFIX and config.TESSDATA_PREFIX.exists():
+            os.environ["TESSDATA_PREFIX"] = str(config.TESSDATA_PREFIX)
+
+
 class ImageProcessor:
     def __init__(self):
         self.supported_extensions = {".png", ".jpg", ".jpeg", ".bmp"}
-        self._configure_tesseract()
-
-    def _configure_tesseract(self):
-        if config.TESSERACT_CMD and config.TESSERACT_CMD.exists():
-            pytesseract.pytesseract.tesseract_cmd = str(config.TESSERACT_CMD)
-            if config.TESSDATA_PREFIX and config.TESSDATA_PREFIX.exists():
-                os.environ["TESSDATA_PREFIX"] = str(config.TESSDATA_PREFIX)
+        configure_tesseract()
 
     def process(self, file_path: str, progress_callback=None, is_cancelled=None) -> str:
         path = Path(file_path)
