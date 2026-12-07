@@ -24,6 +24,33 @@ Transcribes spoken speech and files such as documents, image, video, and audio.
 
 Because large binaries and models are excluded from version control, you must place them inside the project directories before running the app.
 
+When you are done, the folders should look like this:
+
+```text
+caecus/
+├── bin/
+│   ├── Tesseract-OCR/              # Windows only if not installed system-wide
+│   │   ├── tesseract.exe
+│   │   └── tessdata/
+│   └── liblouis/                   # Windows, or built from source on Bookworm
+│       ├── bin/liblouis.dll        # Windows
+│       ├── lib/liblouis.so         # Linux / Raspberry Pi
+│       └── share/liblouis/tables/
+└── models/
+    ├── filipino/
+    │   ├── encoder.int8.onnx       # file names can differ, but must contain
+    │   ├── decoder.int8.onnx       # "encoder", "decoder" or "joiner"
+    │   ├── joiner.int8.onnx
+    │   └── tokens.txt
+    └── english/
+        ├── encoder.int8.onnx
+        ├── decoder.int8.onnx
+        ├── joiner.int8.onnx
+        └── tokens.txt
+```
+
+On Raspberry Pi OS, Tesseract (and liblouis on Trixie or newer) comes from `apt`, so `bin/` can stay empty for those.
+
 ### 1. Tesseract OCR
 
 * Download the Tesseract binaries for your operating system (or install via `sudo apt install tesseract-ocr` on Linux/Raspberry Pi OS).
@@ -39,8 +66,19 @@ Use any speech models you like for Filipino and English. Extract each one into i
 
 ```text
 caecus/models/filipino/
+├── encoder.int8.onnx
+├── decoder.int8.onnx
+├── joiner.int8.onnx
+└── tokens.txt
+
 caecus/models/english/
+├── encoder.int8.onnx
+├── decoder.int8.onnx
+├── joiner.int8.onnx
+└── tokens.txt
 ```
+
+The `.onnx` names can differ (for example without `.int8`), as long as they contain `encoder`, `decoder` or `joiner`. The token file must be named `tokens.txt`.
 
 Each model must be a sherpa-onnx **streaming transducer**, with its encoder, decoder and joiner `.onnx` files and `tokens.txt` directly inside the folder (not in a subfolder). Pre-built models are listed in the [sherpa-onnx releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models). Check the licence of the model you choose.
 
