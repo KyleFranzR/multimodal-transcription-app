@@ -6,7 +6,7 @@ Transcribes spoken speech and files such as documents, image, video, and audio.
 ## Features
 
 * **Speech Transcription:** Record from a microphone and transcribe in Filipino or English via `sherpa-onnx`.
-* **Multimodal File Processing:** Supports documents (`.txt`, `.docx`, `.pdf`), images (`.png`, `.jpg`, `.jpeg`, `.bmp` via Tesseract OCR), audio files (`.mp3`, `.ogg`), and video files (`.mp4`, `.mov`).
+* **Multimodal File Processing:** Supports documents (`.txt`, `.docx`, `.pdf`), images (`.png`, `.jpg`, `.jpeg`, `.bmp` via Tesseract OCR), audio files (`.wav`, `.mp3`, `.ogg`), and video files (`.mp4`, `.mov`).
 * **Grade 2 Braille:** Converts the text to contracted English or Filipino braille.
 * **Fully Offline & Edge-Native:** Designed for local inference with zero cloud dependency.
 

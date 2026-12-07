@@ -23,7 +23,7 @@ def _types(label, exts):
 CATEGORIES = (
     ("image", "Images", ".bmp, .jpeg, .png", _types("Images", (".bmp", ".jpeg", ".jpg", ".png"))),
     ("document", "Documents", ".txt, .docx, .pdf", _types("Documents", (".txt", ".docx", ".pdf"))),
-    ("audio", "Audio", ".mp3, .ogg", _types("Audio", (".mp3", ".ogg"))),
+    ("audio", "Audio", ".wav, .mp3, .ogg", _types("Audio", (".wav", ".mp3", ".ogg"))),
     ("video", "Video", ".mp4, .mov", _types("Video", (".mp4", ".mov"))),
 )
 

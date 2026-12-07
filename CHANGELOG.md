@@ -16,6 +16,7 @@
 
 ### Fixed
 * Audio and video transcripts no longer lose the end of the last word.
+* The audio file picker now lists `.wav` files.
 * Scanned PDFs are read even when Tesseract is not on the PATH, and a missing Tesseract is now reported.
 * Saving as `.brf` writes ASCII braille instead of Unicode characters.
 
