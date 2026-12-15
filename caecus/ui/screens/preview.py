@@ -6,7 +6,6 @@ from PIL import Image, ImageOps
 from caecus.ui import theme as T
 from caecus.ui.screens.base import Screen
 from caecus.ui.tasks import Task
-from caecus.ui.services import LANGUAGES, load_language, save_language
 from caecus.ui.player import AudioPlayer, compute_peaks, decode_overview, fmt_time
 from caecus.ui.widgets import Card, Waveform, primary_button, secondary_button
 
@@ -75,16 +74,6 @@ class PreviewScreen(Screen):
         self.convert_btn = primary_button(self.actions, "Convert to text", self._convert, width=180)
         self.convert_btn.grid(row=0, column=2, sticky="e")
 
-        # Speech language, shown only for audio and video
-        self.language = load_language()
-        self.lang_box = ctk.CTkFrame(self.actions, fg_color="transparent")
-        ctk.CTkLabel(self.lang_box, text="Speech language", font=T.font(13),
-                     text_color=T.MUTED).pack(side="left", padx=(0, 8))
-        self.lang_menu = ctk.CTkOptionMenu(
-            self.lang_box, values=list(LANGUAGES), width=120, height=44, font=T.font(13),
-            dropdown_font=T.font(13), fg_color=T.BG, button_color=T.BORDER,
-            button_hover_color=T.PRIMARY_TINT, text_color=T.TEXT, command=self._on_language)
-        self.lang_menu.pack(side="left")
 
     
     def _draw_image(self):
@@ -171,13 +160,8 @@ class PreviewScreen(Screen):
         self._close_media()
         self._task = None
         self.path, self.kind = Path(path), kind
-        self.language = load_language()
         if kind in ("audio", "video"):
-            self.lang_menu.set(self.language)
-            self.lang_box.grid(row=0, column=1, sticky="e", padx=12)
-            self._ensure_language_loaded()
-        else:
-            self.lang_box.grid_remove()
+            self._ensure_loaded()
         self.heading, self.subheading = HEADINGS.get(kind, HEADINGS["image"])
         self.file_label.configure(text=self.path.name)
         self._reset_buttons()
@@ -852,40 +836,33 @@ class PreviewScreen(Screen):
                 self.app.status.set("Could not play audio: ffplay stopped right away", "error")
         self._poll_id = self.after(33, self._poll_video)
 
-    def _on_language(self, choice):
-        self.language = choice
-        save_language(choice)
-        self._ensure_language_loaded()
-        if self._task is None:
-            self._language_status()
-
-    def _ensure_language_loaded(self):
-        """Load the chosen language's model in the background and report when it is ready."""
-        lang = self.language
-        self.app.transcriber.start_loading(lang)
-        if self.app.transcriber.state(lang) == "loading":
-            self.after(300, self._watch_loading, lang)
-
-    def _watch_loading(self, lang):
-        if self.app.transcriber.state(lang) == "loading":
-            self.after(300, self._watch_loading, lang)
-        elif (self._task is None and self.language == lang and self.app._current is self
-              and self.kind in ("audio", "video")):
-            self._language_status()
-
-    def _language_status(self):
-        t, lang = self.app.transcriber, self.language
-        state = t.state(lang)
-        if state == "error":
-            self.app.status.set(f"{lang} speech engine failed to load: {t.error(lang)}"[:150], "error")
-        elif state == "ready":
-            self.app.status.set(f"{READY.get(self.kind, 'File ready')}  |  {lang} speech engine ready", "ok")
+    def _ensure_loaded(self):
+        """Load the speech model in the background and report when it is ready."""
+        t = self.app.transcriber
+        t.start_loading()
+        if t.state() == "loading":
+            self.after(300, self._watch_loading)
         else:
-            self.app.status.set(f"Loading {lang} speech engine...", "warn")
+            self._speech_status()
+
+    def _watch_loading(self):
+        if self.app.transcriber.state() == "loading":
+            self.after(300, self._watch_loading)
+        elif self._task is None and self.app._current is self and self.kind in ("audio", "video"):
+            self._speech_status()
+
+    def _speech_status(self):
+        t = self.app.transcriber
+        state = t.state()
+        if state == "error":
+            self.app.status.set(f"Speech engine failed to load: {t.error()}"[:150], "error")
+        elif state == "ready":
+            self.app.status.set(f"{READY.get(self.kind, 'File ready')}  |  Speech engine ready", "ok")
+        else:
+            self.app.status.set("Loading speech engine...", "warn")
 
     def _reset_buttons(self):
         self.change_btn.configure(state="normal")
-        self.lang_menu.configure(state="normal")
         self.convert_btn.configure(text="Convert to text", command=self._convert,
                                    fg_color=T.PRIMARY, hover_color=T.PRIMARY_HOVER)
 
@@ -895,20 +872,19 @@ class PreviewScreen(Screen):
 
     def _convert(self):
         if self.kind in ("audio", "video"):
-            t, lang = self.app.transcriber, self.language
-            t.start_loading(lang)
-            state = t.state(lang)
+            t = self.app.transcriber
+            t.start_loading()
+            state = t.state()
             if state != "ready":
                 if state == "error":
-                    self.app.status.set(f"{lang} speech engine failed to load: {t.error(lang)}"[:150], "error")
+                    self.app.status.set(f"Speech engine failed to load: {t.error()}"[:150], "error")
                 else:
-                    self.app.status.set(f"{lang} speech engine is still loading, try again in a moment", "warn")
+                    self.app.status.set("Speech engine is still loading, try again in a moment", "warn")
                 return
             if self._player is not None and self._player.playing:
                 self._player.pause()
                 self._set_play_ui(False)
         self.change_btn.configure(state="disabled")
-        self.lang_menu.configure(state="disabled")
         self.convert_btn.configure(text="Cancel", command=self._cancel,
                                    fg_color=T.DANGER, hover_color="#8F2B2B")
         self.app.status.set("Converting...  0%", "warn")
@@ -917,8 +893,7 @@ class PreviewScreen(Screen):
         self._task.start()
 
     def _work(self, progress, is_cancelled):
-        return self.app.transcriber.convert(self.kind, str(self.path), progress, is_cancelled,
-                                            language=self.language)
+        return self.app.transcriber.convert(self.kind, str(self.path), progress, is_cancelled)
 
     def _cancel(self):
         if self._task:

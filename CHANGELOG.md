@@ -5,17 +5,16 @@
 ### Added
 * Grade 2 (contracted) braille through liblouis: Unified English Braille and Filipino.
 * **Auto / English / Filipino** choice on the Braille screen. Auto picks a language per paragraph by counting common words.
-* Speech language menu (Filipino or English) on the Import and Preview screens. The choice is saved.
 * `main.py` launcher in the project root.
-* Empty `caecus/models/filipino/` and `caecus/models/english/` folders for the speech models.
+* Empty `caecus/models/main/` folder for the speech model.
 
 ### Changed
 * Speaking and typing share one box on the Import screen. Words appear as you speak, and a recording no longer opens the Preview screen.
 * The `caecus` command now starts the new GUI.
-* Speech models are loaded from `caecus/models/filipino/` and `caecus/models/english/`.
+* The speech model is loaded from `caecus/models/main/`.
 * Braille line and page counts use the same wrapping as the embosser output.
 * Scanned PDF pages are shrunk to at most 2400 px before OCR (was 1200 px), which reads small print far better but takes longer.
-* Less work on the Raspberry Pi: only the selected speech model loads at start, a spoken recording is transcribed once instead of twice, paused previews no longer redraw constantly, video preview resizes on a single thread, and very large photos can no longer be zoomed until memory runs out.
+* Less work on the Raspberry Pi: the speech model loads once in the background, a spoken recording is transcribed once instead of twice, paused previews no longer redraw constantly, video preview resizes on a single thread, and very large photos can no longer be zoomed until memory runs out.
 
 ### Fixed
 * Audio and video transcripts no longer lose the end of the last word.

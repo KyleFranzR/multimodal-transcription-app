@@ -8,7 +8,6 @@ from caecus.ui.screens.base import Screen
 from caecus.ui.widgets import Card, make_tappable, primary_button, secondary_button
 
 from caecus.ui.player import fmt_time
-from caecus.ui.services import DEFAULT_LANGUAGE, LANGUAGES, load_language, save_language
 
 PLACEHOLDER = "Type, paste, or press Speak..."
 DEFAULT_MIC = "System default"
@@ -98,12 +97,6 @@ class AttachScreen(Screen):
         self._use_button.pack(side="bottom", fill="x", padx=12, pady=(0, 12))
         speak_row = ctk.CTkFrame(card, fg_color="transparent")
         speak_row.pack(side="bottom", fill="x", padx=12, pady=8)
-        self._lang_menu = ctk.CTkOptionMenu(
-            speak_row, values=list(LANGUAGES), width=100, height=44, font=T.font(13),
-            dropdown_font=T.font(13), fg_color=T.BG, button_color=T.BORDER,
-            button_hover_color=T.PRIMARY_TINT, text_color=T.TEXT, command=self._on_language)
-        self._lang_menu.set(DEFAULT_LANGUAGE)
-        self._lang_menu.pack(side="left", padx=(0, 8))
         self._speak_button = primary_button(speak_row, "Speak", self._speak)
         self._speak_button.pack(side="left", fill="x", expand=True)
 
@@ -138,46 +131,30 @@ class AttachScreen(Screen):
         self._placeholder_on = False
         self._entry_focus_out()
         self._load_mics()
-        self._load_language()
+        self._ensure_loaded()
         self.refresh_status()
 
-    def _language(self):
-        choice = self._lang_menu.get()
-        return choice if choice in LANGUAGES else DEFAULT_LANGUAGE
-
     def refresh_status(self):
-        t, lang = self.app.transcriber, self._language()
-        state = t.state(lang)
-        if state == "error":
-            self.app.status.set(f"{lang} speech engine failed to load: {t.error(lang)}"[:150], "error")
-        elif state == "ready":
-            self.app.status.set(f"Ready for import  |  {lang} speech engine ready", "ok")
-        else:
-            self.app.status.set(f"Loading {lang} speech engine...  |  Documents, images and typed text are ready",
-                                "warn")
-
-    def _load_language(self):
-        self._lang_menu.set(load_language())
-        self._ensure_language_loaded()
-
-    def _on_language(self, choice):
-        save_language(choice)
-        self._ensure_language_loaded()
-        if self._dictation is None:
-            self.refresh_status()
-
-    def _ensure_language_loaded(self):
-        """Load the chosen language's model in the background and update the status when it is done."""
-        lang = self._language()
         t = self.app.transcriber
-        t.start_loading(lang)
-        if t.state(lang) == "loading":
-            self.after(300, self._watch_loading, lang)
+        state = t.state()
+        if state == "error":
+            self.app.status.set(f"Speech engine failed to load: {t.error()}"[:150], "error")
+        elif state == "ready":
+            self.app.status.set("Ready for import  |  Speech engine ready", "ok")
+        else:
+            self.app.status.set("Loading speech engine...  |  Documents, images and typed text are ready", "warn")
 
-    def _watch_loading(self, lang):
-        if self.app.transcriber.state(lang) == "loading":
-            self.after(300, self._watch_loading, lang)
-        elif self._dictation is None and self._language() == lang and self.app._current is self:
+    def _ensure_loaded(self):
+        """Load the speech model in the background and update the status when it is done."""
+        t = self.app.transcriber
+        t.start_loading()
+        if t.state() == "loading":
+            self.after(300, self._watch_loading)
+
+    def _watch_loading(self):
+        if self.app.transcriber.state() == "loading":
+            self.after(300, self._watch_loading)
+        elif self._dictation is None and self.app._current is self:
             self.refresh_status()
 
     def _browse(self, kind, types):
@@ -195,9 +172,8 @@ class AttachScreen(Screen):
             return
         if self._dictation is not None:
             return  # still finishing the previous recording
-        lang = self._language()
-        self._ensure_language_loaded()
-        if self.app.transcriber.state(lang) == "error":
+        self._ensure_loaded()
+        if self.app.transcriber.state() == "error":
             self.refresh_status()
             return
         try:
@@ -210,7 +186,7 @@ class AttachScreen(Screen):
             return
         self._base_text = self._typed_text().rstrip()
         self._recorder = rec
-        self._dictation = Dictation(rec, self.app.transcriber, lang)
+        self._dictation = Dictation(rec, self.app.transcriber)
         self._set_busy(True)
         self._show_spoken("")
         self._speak_button.configure(text="Stop  00:00", fg_color=T.DANGER, hover_color="#8F2B2B")
@@ -229,11 +205,10 @@ class AttachScreen(Screen):
         if self._speak_button.cget("text") != label:
             self._speak_button.configure(text=label)
         self._show_spoken(self._dictation.text)
-        lang = self._dictation.language
-        if self.app.transcriber.state(lang) == "ready":
+        if self.app.transcriber.state() == "ready":
             self.app.status.set("Listening...  Press Stop when you are done", "warn")
         else:
-            self.app.status.set(f"Recording...  Words appear once the {lang} speech engine has loaded", "warn")
+            self.app.status.set(f"Recording...  Words appear once the speech engine has loaded", "warn")
         self._rec_after = self.after(200, self._tick)
 
     def _cancel_timer(self):
@@ -259,7 +234,7 @@ class AttachScreen(Screen):
 
     def _set_busy(self, busy):
         state = "disabled" if busy else "normal"
-        for widget in (self._mic_menu, self._lang_menu, self._use_button, self.entry):
+        for widget in (self._mic_menu, self._use_button, self.entry):
             widget.configure(state=state)
 
     def _show_idle(self):

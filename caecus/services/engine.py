@@ -9,7 +9,7 @@ import sherpa_onnx
 class ASRService:
     def __init__(
         self,
-        model_dir_name: str = "filipino",
+        model_dir_name: str = "main",
     ):
         self.package_root = Path(__file__).resolve().parents[1]
         self.model_dir = self.package_root / "models" / model_dir_name
@@ -23,12 +23,9 @@ class ASRService:
             ["encoder.int8.onnx", "encoder.onnx", "*encoder*.onnx"]
         )
 
-        if model_dir_name == "sherpa-onnx-streaming-zipformer-fil-en":
-            decoder_path = self.model_dir / "decoder.onnx"
-        else:
-            decoder_path = self._find_file(
-                ["decoder.int8.onnx", "decoder.onnx", "*decoder*.onnx"]
-            )
+        decoder_path = self._find_file(
+            ["decoder.int8.onnx", "decoder.onnx", "*decoder*.onnx"]
+        )
 
         joiner_path = self._find_file(
             ["joiner.int8.onnx", "joiner.onnx", "*joiner*.onnx"]
@@ -49,7 +46,7 @@ class ASRService:
             decoder=str(decoder_path),
             joiner=str(joiner_path),
             tokens=str(tokens_path),
-            num_threads=4 if model_dir_name == "sherpa-onnx-streaming-zipformer-fil-en" else 2,
+            num_threads=2,
             sample_rate=16000,
             feature_dim=80,
             provider="cpu",
@@ -110,11 +107,7 @@ class ASRService:
 if __name__ == "__main__":
     print("Initializing ASR Engine...")
     try:
-        model_name = (
-            "sherpa-onnx-streaming-zipformer-fil-en"
-            if len(sys.argv) < 2
-            else sys.argv[1]
-        )
+        model_name = "main" if len(sys.argv) < 2 else sys.argv[1]
         asr = ASRService(model_dir_name=model_name)
         print(f"ASR Engine loaded successfully: {model_name}")
 

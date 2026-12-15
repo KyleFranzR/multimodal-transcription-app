@@ -5,7 +5,7 @@ Transcribes spoken speech and files such as documents, image, video, and audio.
 
 ## Features
 
-* **Speech Transcription:** Record from a microphone and transcribe in Filipino or English via `sherpa-onnx`.
+* **Speech Transcription:** Record from a microphone and transcribe via `sherpa-onnx`.
 * **Multimodal File Processing:** Supports documents (`.txt`, `.docx`, `.pdf`), images (`.png`, `.jpg`, `.jpeg`, `.bmp` via Tesseract OCR), audio files (`.wav`, `.mp3`, `.ogg`), and video files (`.mp4`, `.mov`).
 * **Grade 2 Braille:** Converts the text to contracted English or Filipino braille.
 * **Fully Offline & Edge-Native:** Designed for local inference with zero cloud dependency.
@@ -37,14 +37,9 @@ caecus/
 │       ├── lib/liblouis.so         # Linux / Raspberry Pi
 │       └── share/liblouis/tables/
 └── models/
-    ├── filipino/
-    │   ├── encoder.int8.onnx       # file names can differ, but must contain
-    │   ├── decoder.int8.onnx       # "encoder", "decoder" or "joiner"
-    │   ├── joiner.int8.onnx
-    │   └── tokens.txt
-    └── english/
-        ├── encoder.int8.onnx
-        ├── decoder.int8.onnx
+    └── main/
+        ├── encoder.int8.onnx       # file names can differ, but must contain
+        ├── decoder.int8.onnx       # "encoder", "decoder" or "joiner"
         ├── joiner.int8.onnx
         └── tokens.txt
 ```
@@ -62,16 +57,10 @@ caecus/bin/Tesseract-OCR/
 
 ### 2. Sherpa-ONNX Speech Models
 
-Use any speech models you like for Filipino and English. Extract each one into its folder, which is already in the repository:
+The app uses one speech model. Extract it into `caecus/models/main/`, which is already in the repository:
 
 ```text
-caecus/models/filipino/
-├── encoder.int8.onnx
-├── decoder.int8.onnx
-├── joiner.int8.onnx
-└── tokens.txt
-
-caecus/models/english/
+caecus/models/main/
 ├── encoder.int8.onnx
 ├── decoder.int8.onnx
 ├── joiner.int8.onnx
@@ -80,7 +69,7 @@ caecus/models/english/
 
 The `.onnx` names can differ (for example without `.int8`), as long as they contain `encoder`, `decoder` or `joiner`. The token file must be named `tokens.txt`.
 
-Each model must be a sherpa-onnx **streaming transducer**, with its encoder, decoder and joiner `.onnx` files and `tokens.txt` directly inside the folder (not in a subfolder). Pre-built models are listed in the [sherpa-onnx releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models). Check the licence of the model you choose.
+The model must be a sherpa-onnx **streaming transducer**, with its encoder, decoder and joiner `.onnx` files and `tokens.txt` directly inside the folder (not in a subfolder). Pre-built models are listed in the [sherpa-onnx releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models). Check the licence of the model you choose.
 
 ### 3. liblouis (Grade 2 braille)
 

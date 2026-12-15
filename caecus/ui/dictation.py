@@ -10,10 +10,9 @@ from caecus.ui.recorder import MAX_GAIN, RATE, TARGET_PEAK
 class Dictation:
     """A worker thread only sets the attributes below; the UI reads them from its own timer."""
 
-    def __init__(self, recorder, transcriber, language):
+    def __init__(self, recorder, transcriber):
         self.recorder = recorder
         self.transcriber = transcriber
-        self.language = language
         self.text = ""  # words recognised so far
         self.error = ""
         self.done = False  # True once the final text is in .text
@@ -41,12 +40,12 @@ class Dictation:
 
     def _transcribe(self):
         # Audio captured while the model is still loading stays in the recorder and is read afterwards.
-        while self.transcriber.state(self.language) == "loading":
+        while self.transcriber.state() == "loading":
             if self._cancelled.wait(0.1):
                 return
         if self._cancelled.is_set():
             return
-        recognizer = self.transcriber.recognizer(self.language)  # raises if the model failed
+        recognizer = self.transcriber.recognizer()  # raises if the model failed
         stream = recognizer.create_stream()
         heard = 0  # samples given to the recognizer
         loudest = 0.0
