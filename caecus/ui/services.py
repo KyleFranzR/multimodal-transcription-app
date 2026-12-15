@@ -51,9 +51,9 @@ class Transcriber:
             self._error = str(exc)
             self._state = "error"
 
-    def recognizer(self):
-        """The loaded speech recognizer, for live dictation."""
-        return self._get("audio").asr_service.recognizer
+    def session(self):
+        """A new streaming transcription, for live dictation."""
+        return self._get("audio").asr_service.new_session()
 
     def _get(self, kind):
         if kind in ("audio", "video"):

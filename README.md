@@ -71,6 +71,20 @@ The `.onnx` names can differ (for example without `.int8`), as long as they cont
 
 The model must be a sherpa-onnx **streaming transducer**, with its encoder, decoder and joiner `.onnx` files and `tokens.txt` directly inside the folder (not in a subfolder). Pre-built models are listed in the [sherpa-onnx releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models). Check the licence of the model you choose.
 
+#### Tuning the speech recognizer
+
+All recognizer settings (threads, decoding method, endpoint silence, hotwords, language model, capitalisation and end punctuation) have defaults in `caecus/services/asr_settings.py`. To change them for a model, put an `asr.json` next to its files and list only the keys you want to change, for example:
+
+```json
+{
+  "decoding_method": "greedy_search",
+  "rule2_min_trailing_silence": 1.0,
+  "punctuation": { "question_starters": ["ano", "sino", "saan", "bakit", "paano"] }
+}
+```
+
+When the model is replaced, only this file needs to change.
+
 ### 3. liblouis (Grade 2 braille)
 
 Braille output is contracted (Grade 2): Unified English Braille (`en-ueb-g2.ctb`) and Filipino (`fil-g2.ctb`). The Filipino table needs liblouis **3.28 or newer**.

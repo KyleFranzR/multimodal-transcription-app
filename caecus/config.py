@@ -12,7 +12,7 @@ else:
 
 # Audio Settings
 SAMPLE_RATE = 16000
-AUDIO_CHUNK_SIZE = 160000  # 10 seconds at 16kHz
+AUDIO_CHUNK_SIZE = 16000  # 1 second at 16kHz: how often a file transcription reports progress and checks for cancel
 
 # Tesseract OCR Paths
 IS_WINDOWS = sys.platform.startswith("win")

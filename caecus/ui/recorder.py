@@ -11,6 +11,8 @@ from pathlib import Path
 import numpy as np
 import sounddevice as sd
 
+from caecus.services.asr_settings import capture_latency
+
 RATE = 16000
 TARGET_PEAK = 0.8 * 32767
 MAX_GAIN = 30.0
@@ -232,6 +234,7 @@ class Recorder:
         self._read_pos = 0
         self._start = 0.0
         self._final = 0.0
+        self._last = np.zeros(0, dtype=np.int16)  # the last recording, before the volume boost
         self.last_status = ""
 
     @property
@@ -248,6 +251,7 @@ class Recorder:
             return
 
         self._chunks = []
+        self._last = np.zeros(0, dtype=np.int16)
         self._read_pos = 0
         self.last_status = ""
 
@@ -324,6 +328,7 @@ class Recorder:
             samplerate=RATE,
             channels=1,
             dtype="int16",
+            latency=capture_latency(),  # a bigger buffer avoids dropped audio on slow devices
             device=_pick_sounddevice(),
             callback=callback,
         )
@@ -355,6 +360,10 @@ class Recorder:
         self._read_pos += len(chunks)
         return np.concatenate(chunks).reshape(-1) if chunks else empty
 
+    def last_audio(self):
+        """All the audio of the recording that just stopped (int16, before the volume boost)."""
+        return self._last
+
     def stop(self):
         """Stop recording and return the saved WAV file path."""
         self._final = time.monotonic() - self._start
@@ -375,6 +384,7 @@ class Recorder:
                 return None
 
             data = np.concatenate(self._chunks).reshape(-1)
+            self._last = data
             return _save_recording(data)
 
         return None
@@ -411,6 +421,7 @@ class Recorder:
                     raise RuntimeError(error.strip())
                 return None
 
+            self._last = data
             return _save_recording(data)
         finally:
             if self._raw_path is not None:

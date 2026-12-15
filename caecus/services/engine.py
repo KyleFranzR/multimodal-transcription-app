@@ -5,6 +5,68 @@ import numpy as np
 import soundfile as sf
 import sherpa_onnx
 
+from caecus.services import asr_settings
+from caecus.services.text_format import TextFormatter
+
+
+class StreamSession:
+    """One transcription. Feed audio as it arrives; each pause finalises a punctuated sentence."""
+
+    def __init__(self, recognizer, settings, sample_rate=16000):
+        self._recognizer = recognizer
+        self._stream = recognizer.create_stream()
+        self._rate = sample_rate
+        self._chunk = max(1, int(sample_rate * settings["feed_chunk_seconds"]))
+        self._padding = int(sample_rate * settings["tail_padding_seconds"])
+        self._endpoints = bool(settings["enable_endpoint"])
+        self._format = TextFormatter(settings["punctuation"])
+        self._sentences = []
+        self._partial = ""
+
+    def _raw(self):
+        result = self._recognizer.get_result(self._stream)
+        return (result.text if hasattr(result, "text") else str(result)).strip()
+
+    def _decode(self):
+        recognizer, stream = self._recognizer, self._stream
+        while recognizer.is_ready(stream):
+            recognizer.decode_stream(stream)
+        self._partial = self._raw()
+        if self._endpoints and recognizer.is_endpoint(stream):
+            if self._partial:
+                self._sentences.append(self._format.sentence(self._partial))
+            recognizer.reset(stream)
+            self._partial = ""
+
+    def feed(self, samples, is_cancelled=None):
+        """samples: float32 mono in [-1, 1]. Fed in small pieces so endpoints are noticed promptly."""
+        for start in range(0, len(samples), self._chunk):
+            if is_cancelled is not None and is_cancelled():
+                return
+            self._stream.accept_waveform(self._rate, samples[start:start + self._chunk])
+            self._decode()
+
+    def finish(self):
+        """No more audio: flush the last words and return the whole text."""
+        self._stream.accept_waveform(self._rate, np.zeros(self._padding, dtype=np.float32))
+        self._stream.input_finished()
+        recognizer, stream = self._recognizer, self._stream
+        while recognizer.is_ready(stream):
+            recognizer.decode_stream(stream)
+        last = self._raw()
+        if last:
+            self._sentences.append(self._format.sentence(last))
+        self._partial = ""
+        return self.text
+
+    @property
+    def text(self):
+        """Finished sentences, plus the sentence being spoken (without an ending mark yet)."""
+        parts = list(self._sentences)
+        if self._partial:
+            parts.append(self._format.partial(self._partial))
+        return " ".join(parts)
+
 
 class ASRService:
     def __init__(
@@ -19,14 +81,14 @@ class ASRService:
                 f"Model directory not found at: {self.model_dir}"
             )
 
+        self.settings = cfg = asr_settings.load(self.model_dir)
+
         encoder_path = self._find_file(
             ["encoder.int8.onnx", "encoder.onnx", "*encoder*.onnx"]
         )
-
         decoder_path = self._find_file(
             ["decoder.int8.onnx", "decoder.onnx", "*decoder*.onnx"]
         )
-
         joiner_path = self._find_file(
             ["joiner.int8.onnx", "joiner.onnx", "*joiner*.onnx"]
         )
@@ -41,18 +103,41 @@ class ASRService:
             if not file_path.is_file():
                 raise FileNotFoundError(f"Required model file missing: {file_path}")
 
+        method = cfg["decoding_method"]
+        extras = {}
+        if cfg["hotwords_file"]:
+            method = "modified_beam_search"  # hotwords do not work with greedy search
+            extras.update(
+                hotwords_file=self._path(cfg["hotwords_file"]),
+                hotwords_score=cfg["hotwords_score"],
+                modeling_unit=cfg["modeling_unit"],
+                bpe_vocab=self._path(cfg["bpe_vocab"]),
+            )
+        if cfg["lm"]:
+            method = "modified_beam_search"
+            extras.update(lm=self._path(cfg["lm"]), lm_scale=cfg["lm_scale"])
+
         self.recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
             encoder=str(encoder_path),
             decoder=str(decoder_path),
             joiner=str(joiner_path),
             tokens=str(tokens_path),
-            num_threads=2,
+            num_threads=cfg["num_threads"],
             sample_rate=16000,
-            feature_dim=80,
+            feature_dim=cfg["feature_dim"],
             provider="cpu",
-            decoding_method="greedy_search",
-            enable_endpoint_detection=True,
+            decoding_method=method,
+            max_active_paths=cfg["max_active_paths"],
+            blank_penalty=cfg["blank_penalty"],
+            enable_endpoint_detection=cfg["enable_endpoint"],
+            rule1_min_trailing_silence=cfg["rule1_min_trailing_silence"],
+            rule2_min_trailing_silence=cfg["rule2_min_trailing_silence"],
+            rule3_min_utterance_length=cfg["rule3_min_utterance_length"],
+            **extras,
         )
+
+    def _path(self, name):
+        return str(self.model_dir / name) if name else ""
 
     def _find_file(self, patterns: list) -> Path:
         for pattern in patterns:
@@ -65,21 +150,8 @@ class ASRService:
             f"in {self.model_dir}"
         )
 
-    def finish_stream(self, stream, sample_rate: int = 16000) -> str:
-        """Flush the final audio frames and return the completed transcript."""
-        tail_padding = np.zeros(
-            int(sample_rate * 0.5),
-            dtype=np.float32,
-        )
-        stream.accept_waveform(sample_rate, tail_padding)
-        stream.input_finished()
-
-        while self.recognizer.is_ready(stream):
-            self.recognizer.decode_stream(stream)
-
-        result = self.recognizer.get_result(stream)
-        text = result.text if hasattr(result, "text") else str(result)
-        return text.strip()
+    def new_session(self) -> StreamSession:
+        return StreamSession(self.recognizer, self.settings)
 
     def transcribe_file(self, audio_path: str) -> str:
         """Transcribe a WAV file."""
@@ -98,10 +170,9 @@ class ASRService:
                 f"Expected 16000 Hz audio, received {sample_rate} Hz"
             )
 
-        stream = self.recognizer.create_stream()
-        stream.accept_waveform(sample_rate, samples)
-
-        return self.finish_stream(stream, sample_rate)
+        session = self.new_session()
+        session.feed(samples)
+        return session.finish()
 
 
 if __name__ == "__main__":

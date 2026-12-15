@@ -39,23 +39,20 @@ class VideoProcessor:
             if total_samples == 0:
                 return ""
 
-            stream = self.asr_service.recognizer.create_stream()
+            session = self.asr_service.new_session()
 
             for offset in range(0, total_samples, config.AUDIO_CHUNK_SIZE):
                 if is_cancelled and is_cancelled():
                     return ""
 
                 chunk = audio_data[offset : offset + config.AUDIO_CHUNK_SIZE]
-                stream.accept_waveform(config.SAMPLE_RATE, chunk)
-
-                while self.asr_service.recognizer.is_ready(stream):
-                    self.asr_service.recognizer.decode_stream(stream)
+                session.feed(chunk)
 
                 if progress_callback:
                     progress_callback(min(1.0, (offset + len(chunk)) / total_samples))
 
             # Flush the last audio frames, otherwise the final word gets cut off
-            return self.asr_service.finish_stream(stream, config.SAMPLE_RATE)
+            return session.finish()
 
         finally:
             if os.path.exists(temp_wav):

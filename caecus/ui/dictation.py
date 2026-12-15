@@ -1,10 +1,9 @@
 """Speech-to-text for a running recording. The audio is transcribed once, while it is recorded."""
 import threading
-import wave
 
 import numpy as np
 
-from caecus.ui.recorder import MAX_GAIN, RATE, TARGET_PEAK
+from caecus.ui.recorder import MAX_GAIN, TARGET_PEAK
 
 
 class Dictation:
@@ -13,17 +12,15 @@ class Dictation:
     def __init__(self, recorder, transcriber):
         self.recorder = recorder
         self.transcriber = transcriber
-        self.text = ""  # words recognised so far
+        self.text = ""  # sentences so far, punctuated; the last one may still be growing
         self.error = ""
         self.done = False  # True once the final text is in .text
-        self._path = None  # the saved recording, set when recording stops
         self._stopped = threading.Event()
         self._cancelled = threading.Event()
         threading.Thread(target=self._run, daemon=True).start()
 
-    def finish(self, path):
+    def finish(self):
         """Recording has stopped: transcribe the part not heard yet, then set .done."""
-        self._path = str(path)
         self._stopped.set()
 
     def cancel(self):
@@ -45,43 +42,30 @@ class Dictation:
                 return
         if self._cancelled.is_set():
             return
-        recognizer = self.transcriber.recognizer()  # raises if the model failed
-        stream = recognizer.create_stream()
+        session = self.transcriber.session()  # raises if the model failed
         heard = 0  # samples given to the recognizer
         loudest = 0.0
 
-        while not self._stopped.wait(0.2):
-            data = self.recorder.read_new().astype(np.float32)
-            if data.size == 0:
-                continue
-            heard += data.size
-            # Same boost as the saved recording, based on the loudest audio heard so far.
+        def feed(data):
+            nonlocal loudest
+            data = data.astype(np.float32)
+            # Volume boost based on the loudest audio heard so far, the same for live and leftover audio.
             loudest = max(loudest, float(np.percentile(np.abs(data), 99.5)))
             if loudest > 50:
                 data = np.clip(data * min(MAX_GAIN, TARGET_PEAK / loudest), -32768, 32767)
-            self._feed(recognizer, stream, data)
+            session.feed(data / 32768.0, self._cancelled.is_set)
+            self.text = session.text
 
-        # The saved file holds the same samples (already boosted), so continue where we left off.
+        while not self._stopped.wait(0.2):
+            data = self.recorder.read_new()
+            if data.size:
+                heard += data.size
+                feed(data)
+
         if self._cancelled.is_set():
             return
-        with wave.open(self._path, "rb") as wav:
-            wav.setpos(min(heard, wav.getnframes()))
-            rest = np.frombuffer(wav.readframes(wav.getnframes()), dtype=np.int16).astype(np.float32)
-        for start in range(0, rest.size, RATE):
-            if self._cancelled.is_set():
-                return
-            self._feed(recognizer, stream, rest[start:start + RATE])
-        stream.accept_waveform(RATE, np.zeros(RATE // 2, dtype=np.float32))  # or the last word is cut off
-        stream.input_finished()
-        self._decode(recognizer, stream)
-
-    def _feed(self, recognizer, stream, samples):
-        stream.accept_waveform(RATE, samples / 32768.0)
-        self._decode(recognizer, stream)
-
-    def _decode(self, recognizer, stream):
-        while recognizer.is_ready(stream) and not self._cancelled.is_set():
-            recognizer.decode_stream(stream)
-        result = recognizer.get_result(stream)
-        text = result.text if hasattr(result, "text") else str(result)
-        self.text = text.strip()
+        rest = self.recorder.last_audio()[heard:]  # what was recorded after the last read
+        if rest.size:
+            feed(rest)
+        if not self._cancelled.is_set():
+            self.text = session.finish()

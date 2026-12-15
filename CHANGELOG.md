@@ -9,6 +9,11 @@
 * Empty `caecus/models/main/` folder for the speech model.
 
 ### Changed
+* Speech is split into sentences at pauses. Each sentence gets a capital letter and an ending mark (and English "i" becomes "I"), for live dictation and for audio and video files.
+* Speech recognition uses beam search (`modified_beam_search`, 4 paths) instead of greedy search, and waits 0.66 s of silence at the end so the last word is not cut off.
+* Recognizer, endpoint and punctuation settings are in `caecus/services/asr_settings.py` and can be overridden per model with an `asr.json` next to the model files.
+* Files are transcribed in 1 second steps (was 10), so progress and Cancel respond faster.
+* The microphone uses a larger buffer to avoid dropped audio on slow devices.
 * Speaking and typing share one box on the Import screen. Words appear as you speak, and a recording no longer opens the Preview screen.
 * The `caecus` command now starts the new GUI.
 * The speech model is loaded from `caecus/models/main/`.
@@ -17,6 +22,8 @@
 * Less work on the Raspberry Pi: the speech model loads once in the background, a spoken recording is transcribed once instead of twice, paused previews no longer redraw constantly, video preview resizes on a single thread, and very large photos can no longer be zoomed until memory runs out.
 
 ### Fixed
+* Live dictation boosted the end of a recording differently from the rest, which could change how the last seconds were heard.
+* Pauses were never used as sentence ends, so a long recording was one unbroken stream.
 * Audio and video transcripts no longer lose the end of the last word.
 * The audio file picker now lists `.wav` files.
 * Scanned PDFs are read even when Tesseract is not on the PATH, and a missing Tesseract is now reported.

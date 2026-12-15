@@ -264,7 +264,7 @@ class AttachScreen(Screen):
             self._show_idle()
             self.app.status.set(problem, "error" if problem.startswith("Could") else "warn")
             return
-        self._dictation.finish(path)
+        self._dictation.finish()
         self._speak_button.configure(text="Transcribing...", state="disabled")
         self.app.status.set("Finishing the transcription...", "warn")
         self._wait_for_text()
