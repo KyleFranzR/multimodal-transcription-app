@@ -35,17 +35,50 @@ DEFAULTS = {
         "fix_pronoun_i": True,  # English "i", "i'm" -> "I", "I'm"
         "end_punctuation": ".",  # added only if the sentence has no ending mark; "" for none
         "question_punctuation": "?",
-        # A sentence that starts with one of these, or has one of the "anywhere" words, ends with "?".
-        "question_starters": [
-            "ano", "anong", "sino", "sinong", "saan", "nasaan", "kailan", "bakit", "paano", "ilan",
-            "magkano", "alin", "gaano", "kanino", "pwede", "puwede", "maaari",
-            "what", "who", "whom", "whose", "where", "why", "how", "which",
-            "is", "are", "was", "were", "does", "did", "can", "could", "would", "should",
-        ],
-        "question_anywhere": ["ba"],  # Filipino question particle
-        "question_max_words": 16,  # longer sentences are usually statements, so no "?" is guessed
-        # A comma is put in front of these words when they come after at least two other words.
+        # ---- Questions. A finished sentence gets "?" when one of these patterns matches. ----
+        "question_max_words": 16,  # start-of-sentence patterns only apply up to this length
+        "question_skip_leading": ["so", "and", "but", "then", "well", "okay", "ok", "now", "um", "uh", "oh",
+                                  "hey", "hi", "hello", "yes", "no", "sorry", "please", "also", "anyway", "tapos", "at", "eh", "sige",
+                                  "teka", "hoy", "pero", "kaya"],  # ignored when looking at how it starts
+        # Filipino: a sentence starting with one of these is a question.
+        "question_starters": ["ano", "anong", "sino", "sinong", "saan", "nasaan", "kailan", "bakit", "paano",
+                              "ilan", "ilang", "magkano", "alin", "aling", "gaano", "kanino", "kumusta",
+                              "kamusta", "pwede", "puwede", "maaari", "papaano", "nasaan", "ilang"],
+        "question_anywhere": ["ba", "bang", "diba"],  # Filipino question particles, anywhere in the sentence
+        # English
+        "question_wh": ["what", "which", "who", "whom", "whose", "where", "when", "why", "how"],
+        "question_wh_open": ["who", "whom", "whose", "which", "why"],  # question even without an auxiliary
+        "question_wh_follow": ["much", "many", "long", "old", "far", "often", "about", "else", "time", "kind",
+                               "come", "if", "for", "not"],  # "how much", "what time", "why not"
+        "question_aux": ["is", "are", "was", "were", "am", "do", "does", "did", "have", "has", "had", "can",
+                         "could", "will", "would", "shall", "should", "may", "might", "must"],
+        "question_aux_noun": ["is", "are", "was", "were", "does", "did", "has", "had", "can", "could", "will",
+                              "would", "should", "may", "might"],  # may also be followed by "the", "my", ...
+        "question_negative_aux": ["isn't", "aren't", "wasn't", "weren't", "don't", "doesn't", "didn't",
+                                  "won't", "wouldn't", "can't", "couldn't", "shouldn't", "haven't", "hasn't",
+                                  "hadn't"],
+        "question_subjects": ["i", "you", "he", "she", "it", "we", "they", "there", "this", "that", "these",
+                              "those", "anyone", "anybody", "everyone", "everybody", "someone", "somebody",
+                              "anything", "everything", "nobody"],
+        "question_determiners": ["the", "a", "an", "my", "your", "his", "her", "our", "their"],
+        # ---- Exclamations: a short sentence that starts with one of these ends with "!" ----
+        "exclamation_words": ["wow", "ouch", "yay", "hooray", "hurray", "congratulations", "bravo", "naku",
+                              "aray", "grabe", "ayan", "yehey"],
+        "exclamation_max_words": 6,
+        "exclamation_punctuation": "!",
+        # ---- Commas ----
+        # In front of these words, when they come after at least two other words.
         "comma_before": ["pero", "ngunit", "subalit", "datapwat", "samantala", "but", "although", "however"],
+        # After these at the start of a sentence, when more words follow ("Yes, I know.").
+        "comma_after_initial": [
+            "yes", "okay", "ok", "well", "oh", "hello", "hi", "hey", "however", "therefore", "meanwhile",
+            "anyway", "actually", "honestly", "basically", "unfortunately", "fortunately", "finally",
+            "of course", "for example", "in fact", "by the way", "on the other hand", "good morning",
+            "good afternoon", "good evening", "good night", "wow", "sorry",
+            "oo", "opo", "sige", "uy", "hoy", "naku", "aba", "salamat", "pasensya", "halimbawa",
+            "samakatuwid", "gayunpaman", "sa katunayan", "sa totoo lang", "magandang umaga",
+            "magandang hapon", "magandang gabi", "magandang tanghali",
+        ],
         # Names that are always capitalised (see proper_nouns.txt). Add more here or in a file.
         "builtin_proper_nouns": True,
         "proper_nouns": [],

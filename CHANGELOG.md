@@ -7,7 +7,7 @@
 * **Auto / English / Filipino** choice on the Braille screen. Auto picks a language per paragraph by counting common words.
 * `main.py` launcher in the project root.
 * Empty `caecus/models/main/` folder for the speech model.
-* Filipino and English sentence rules: "?" after question words and the particle *ba*, a comma before *pero*, *but* and similar words, and capital letters for names, places, months and days (`proper_nouns.txt`).
+* Filipino and English sentence rules: "?" for questions found by pattern (do/have/will/when/what's..., tag questions, Filipino question words and *ba*/*bang*), "!" for short exclamations, commas before *pero*, *but* and similar words and after openers like "Yes,", and capital letters for names, places, months and days (`proper_nouns.txt`).
 * Optional English punctuation and casing model (commas, question marks, names), off by default. See the README.
 
 ### Changed

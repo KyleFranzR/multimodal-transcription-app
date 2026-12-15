@@ -45,10 +45,26 @@ class TextFormatter:
         self.fix_i = bool(cfg.get("fix_pronoun_i", True))
         self.end = cfg.get("end_punctuation", ".") or ""
         self.question = cfg.get("question_punctuation", "?") or ""
-        self.starters = {w.lower() for w in cfg.get("question_starters", []) if w}
-        self.anywhere = {w.lower() for w in cfg.get("question_anywhere", []) if w}
+        words = lambda key: frozenset(w.lower() for w in cfg.get(key, []) if w)
         self.max_question_words = int(cfg.get("question_max_words", 16))
-        self.comma_before = {w.lower() for w in cfg.get("comma_before", []) if w}
+        self.q_skip, self.q_starters, self.q_anywhere = (
+            words("question_skip_leading"), words("question_starters"), words("question_anywhere"))
+        self.q_wh, self.q_wh_open, self.q_wh_follow = (
+            words("question_wh"), words("question_wh_open"), words("question_wh_follow"))
+        self.q_aux, self.q_aux_noun, self.q_neg = (
+            words("question_aux"), words("question_aux_noun"), words("question_negative_aux"))
+        self.q_subjects, self.q_determiners = words("question_subjects"), words("question_determiners")
+        self.q_tag = None
+        if self.q_neg and self.q_subjects:
+            self.q_tag = re.compile(r"(?:%s) (?:%s)$" % (
+                "|".join(map(re.escape, self.q_neg)), "|".join(map(re.escape, self.q_subjects))))
+        self.exclaim_words = words("exclamation_words")
+        self.exclaim_max = int(cfg.get("exclamation_max_words", 6))
+        self.exclaim = cfg.get("exclamation_punctuation", "!") or ""
+        self.comma_before = words("comma_before")
+        self.comma_initial = sorted(
+            {tuple(_WORD.findall(p.lower())) for p in cfg.get("comma_after_initial", []) if p}, key=len,
+            reverse=True)
 
         names = list(cfg.get("proper_nouns", []))
         if cfg.get("builtin_proper_nouns", True):
@@ -102,26 +118,58 @@ class TextFormatter:
         return "".join(out)
 
     def _add_commas(self, text):
-        if not self.comma_before:
-            return text
         found = list(_WORD.finditer(text))
-        out, last = [], 0
-        for index, m in enumerate(found):
-            if index < 2 or m.group().lower() not in self.comma_before:
-                continue
-            before = text[:m.start()].rstrip()
-            if before and before[-1] not in ",;:.?!" and text[m.start() - 1:m.start()] == " ":
-                out.append(text[last:len(before)])
-                out.append(",")
-                last = len(before)
-        out.append(text[last:])
-        return "".join(out)
+        low = [m.group().lower().replace("’", "'") for m in found]
+        inserts = []  # positions that get a comma
+        for phrase in self.comma_initial:  # "Yes, I know." / "Of course, ..."
+            n = len(phrase)
+            if len(found) > n and tuple(low[:n]) == phrase:
+                end = found[n - 1].end()
+                if text[end:end + 1] == " ":
+                    inserts.append(end)
+                break
+        if self.comma_before:
+            for index, m in enumerate(found):
+                if index >= 2 and low[index] in self.comma_before:
+                    before = text[:m.start()].rstrip()
+                    if before and before[-1] not in ",;:.?!" and text[m.start() - 1] == " ":
+                        inserts.append(len(before))
+        for position in sorted(set(inserts), reverse=True):
+            text = text[:position] + "," + text[position:]
+        return text
 
     def _is_question(self, text):
-        words = [w.lower() for w in _WORD.findall(text)]
-        if not words or len(words) > self.max_question_words:
+        toks = [w.lower().replace("’", "'") for w in _WORD.findall(text)]
+        if self.q_anywhere.intersection(toks):
+            return True
+        while toks and toks[0] in self.q_skip and len(toks) > 1:
+            toks = toks[1:]
+        if not toks:
             return False
-        return words[0] in self.starters or bool(self.anywhere.intersection(words))
+        if len(toks) <= self.max_question_words:
+            first, second = toks[0], (toks[1] if len(toks) > 1 else "")
+            if first in self.q_starters:
+                return True
+            wh, contracted = first, False
+            for suffix in ("'s", "'re", "'d", "'ll", "'ve"):
+                if first.endswith(suffix) and first[:-len(suffix)] in self.q_wh:
+                    wh, contracted = first[:-len(suffix)], True
+            if wh in self.q_wh:
+                if contracted:
+                    return True
+                if second in self.q_subjects or not second:
+                    return False  # "what i want is...", "where he lives"
+                return (wh in self.q_wh_open or second in self.q_aux or second in self.q_wh_follow
+                        or any(t in self.q_aux for t in toks[2:4]))
+            if first in self.q_aux:
+                return second in self.q_subjects or (first in self.q_aux_noun and second in self.q_determiners)
+            if first in self.q_neg:
+                return second in self.q_subjects
+        return bool(self.q_tag and self.q_tag.search(" ".join(toks)))  # "..., isn't it"
+
+    def _is_exclamation(self, text):
+        toks = _WORD.findall(text)
+        return bool(toks) and len(toks) <= self.exclaim_max and toks[0].lower() in self.exclaim_words
 
     # ---- public ---------------------------------------------------------
     def partial(self, text):
@@ -137,5 +185,10 @@ class TextFormatter:
             text = self.model.add_punctuation_with_case(text).strip() or text
         text = self._add_commas(self._capitalize_names(self._start(text)))
         if text[-1] not in _END_MARKS:
-            text += (self.question if self.question and self._is_question(text) else self.end)
+            if self.question and self._is_question(text):
+                text += self.question
+            elif self.exclaim and self._is_exclamation(text):
+                text += self.exclaim
+            else:
+                text += self.end
         return text
