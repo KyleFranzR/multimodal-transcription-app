@@ -7,6 +7,7 @@
 * **Auto / English / Filipino** choice on the Braille screen. Auto picks a language per paragraph by counting common words.
 * `main.py` launcher in the project root.
 * Empty `caecus/models/main/` folder for the speech model.
+* Optional English punctuation and casing model (commas, question marks, names), off by default. See the README.
 
 ### Changed
 * Speech is split into sentences at pauses. Each sentence gets a capital letter and an ending mark (and English "i" becomes "I"), for live dictation and for audio and video files.

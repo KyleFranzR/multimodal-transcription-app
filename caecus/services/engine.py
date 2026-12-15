@@ -6,20 +6,20 @@ import soundfile as sf
 import sherpa_onnx
 
 from caecus.services import asr_settings
-from caecus.services.text_format import TextFormatter
+from caecus.services.text_format import TextFormatter, load_punctuation_model
 
 
 class StreamSession:
     """One transcription. Feed audio as it arrives; each pause finalises a punctuated sentence."""
 
-    def __init__(self, recognizer, settings, sample_rate=16000):
+    def __init__(self, recognizer, settings, formatter, sample_rate=16000):
         self._recognizer = recognizer
         self._stream = recognizer.create_stream()
         self._rate = sample_rate
         self._chunk = max(1, int(sample_rate * settings["feed_chunk_seconds"]))
         self._padding = int(sample_rate * settings["tail_padding_seconds"])
         self._endpoints = bool(settings["enable_endpoint"])
-        self._format = TextFormatter(settings["punctuation"])
+        self._format = formatter
         self._sentences = []
         self._partial = ""
 
@@ -117,6 +117,8 @@ class ASRService:
             method = "modified_beam_search"
             extras.update(lm=self._path(cfg["lm"]), lm_scale=cfg["lm_scale"])
 
+        self.formatter = TextFormatter(
+            cfg["punctuation"], load_punctuation_model(cfg["punctuation"], self.package_root / "models"))
         self.recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
             encoder=str(encoder_path),
             decoder=str(decoder_path),
@@ -151,7 +153,7 @@ class ASRService:
         )
 
     def new_session(self) -> StreamSession:
-        return StreamSession(self.recognizer, self.settings)
+        return StreamSession(self.recognizer, self.settings, self.formatter)
 
     def transcribe_file(self, audio_path: str) -> str:
         """Transcribe a WAV file."""

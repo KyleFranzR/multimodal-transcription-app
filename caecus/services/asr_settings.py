@@ -36,6 +36,19 @@ DEFAULTS = {
         "end_punctuation": ".",  # added only if the sentence has no ending mark; "" for none
         "question_punctuation": "?",
         "question_starters": [],  # e.g. ["ano", "sino", "saan", "bakit", "paano", "what", "why"]
+        # Optional English punctuation and casing model (sherpa-onnx online punctuation: commas,
+        # question marks, names). A folder with model.int8.onnx and bpe.vocab, relative to caecus/models/
+        # or absolute. "" = off. It is English only, so a sentence with any word below is left to the
+        # simple rules above.
+        "model_dir": "",
+        "model_num_threads": 1,
+        "skip_model_if_words": [
+            "ang", "ng", "mga", "sa", "ay", "si", "ni", "nina", "sina", "kay", "ko", "mo", "niya", "namin",
+            "natin", "ninyo", "nila", "ako", "ikaw", "siya", "kami", "tayo", "kayo", "sila", "ito", "iyan",
+            "iyon", "dito", "diyan", "doon", "hindi", "po", "opo", "naman", "kung", "kapag", "dahil", "pero",
+            "ngunit", "para", "wala", "mayroon", "meron", "ano", "sino", "saan", "kailan", "bakit", "paano",
+            "daw", "raw", "yung", "yan", "ba", "na", "pa", "ka",
+        ],
     },
 }
 

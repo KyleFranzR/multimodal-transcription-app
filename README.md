@@ -85,6 +85,8 @@ All recognizer settings (threads, decoding method, endpoint silence, hotwords, l
 
 When the model is replaced, only this file needs to change.
 
+By default the text gets a capital letter and an ending mark per sentence. For English commas, question marks and names, download the [online punctuation model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/punctuation-models) (`sherpa-onnx-online-punct-en-2024-08-06`), put `model.int8.onnx` and `bpe.vocab` in `caecus/models/punct/`, and set `"punctuation": { "model_dir": "punct" }`. It is English only, so sentences with common Filipino words keep using the simple rules.
+
 ### 3. liblouis (Grade 2 braille)
 
 Braille output is contracted (Grade 2): Unified English Braille (`en-ueb-g2.ctb`) and Filipino (`fil-g2.ctb`). The Filipino table needs liblouis **3.28 or newer**.
