@@ -43,3 +43,6 @@ caecus = "caecus.ui.app:main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["caecus*"]
+
+[tool.setuptools.package-data]
+"caecus.services" = ["proper_nouns.txt"]

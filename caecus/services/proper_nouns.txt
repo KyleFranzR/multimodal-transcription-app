@@ -1,0 +1,254 @@
+# Words and phrases that are always capitalised, one per line. Lines starting with # are ignored.
+# Add your own in asr.json ("proper_nouns") or in a file named by "proper_nouns_file".
+# Words that are also common (may, mark, grace, joy, march, will) are left out on purpose.
+pilipinas
+filipino
+filipina
+pilipino
+tagalog
+taglish
+english
+ingles
+maynila
+metro manila
+manila
+quezon city
+lungsod ng quezon
+makati
+pasig
+taguig
+mandaluyong
+marikina
+pasay
+paranaque
+parañaque
+caloocan
+valenzuela
+las piñas
+las pinas
+muntinlupa
+navotas
+malabon
+san juan
+cebu
+davao
+baguio
+iloilo
+bacolod
+cagayan de oro
+zamboanga
+tarlac
+pampanga
+bulacan
+cavite
+laguna
+batangas
+rizal
+quezon
+palawan
+bohol
+leyte
+samar
+mindanao
+luzon
+visayas
+mindoro
+ilocos
+pangasinan
+bicol
+albay
+naga
+legazpi
+tacloban
+dumaguete
+cotabato
+general santos
+puerto princesa
+subic
+clark
+antipolo
+angeles
+olongapo
+cabanatuan
+lucena
+tagaytay
+sagada
+boracay
+siargao
+amerika
+america
+estados unidos
+united states
+japan
+hapon
+tsina
+china
+korea
+singapore
+canada
+australia
+saudi arabia
+dubai
+hong kong
+taiwan
+vietnam
+thailand
+malaysia
+indonesia
+india
+united kingdom
+england
+london
+new york
+california
+texas
+europe
+asia
+africa
+facebook
+google
+youtube
+tiktok
+instagram
+twitter
+messenger
+viber
+gcash
+maya
+jollibee
+manila bay
+edsa
+nlex
+slex
+dswd
+dole
+deped
+ched
+nbi
+pnp
+afp
+lrt
+mrt
+usa
+uk
+un
+unicef
+who
+tip
+enero
+pebrero
+marso
+abril
+mayo
+hunyo
+hulyo
+agosto
+setyembre
+oktubre
+nobyembre
+disyembre
+january
+february
+april
+june
+july
+september
+october
+november
+december
+lunes
+martes
+miyerkules
+huwebes
+biyernes
+sabado
+linggo
+monday
+tuesday
+wednesday
+thursday
+friday
+saturday
+sunday
+pasko
+bagong taon
+mahal na araw
+juan
+jose
+maria
+pedro
+ana
+miguel
+carlos
+antonio
+francisco
+ramon
+rafael
+gabriel
+angelo
+angela
+andrea
+patricia
+jericho
+kyle
+mark anthony
+john
+james
+michael
+david
+daniel
+robert
+william
+richard
+thomas
+charles
+christopher
+joseph
+matthew
+anthony
+mary
+jennifer
+elizabeth
+sarah
+jessica
+emily
+maricel
+jasmine
+bea
+carla
+liza
+rizal
+bonifacio
+aguinaldo
+mabini
+luna
+quezon
+magsaysay
+marcos
+aquino
+duterte
+ramos
+estrada
+arroyo
+macapagal
+laurel
+roxas
+osmena
+dela cruz
+de la cruz
+cruz
+santos
+reyes
+garcia
+mendoza
+bautista
+villanueva
+torres
+flores
+gonzales
+gonzalez
+lopez
+rivera
+navarro
+aquino
+castillo

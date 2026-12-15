@@ -118,7 +118,8 @@ class ASRService:
             extras.update(lm=self._path(cfg["lm"]), lm_scale=cfg["lm_scale"])
 
         self.formatter = TextFormatter(
-            cfg["punctuation"], load_punctuation_model(cfg["punctuation"], self.package_root / "models"))
+            cfg["punctuation"], load_punctuation_model(cfg["punctuation"], self.package_root / "models"),
+            model_dir=self.model_dir)
         self.recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
             encoder=str(encoder_path),
             decoder=str(decoder_path),

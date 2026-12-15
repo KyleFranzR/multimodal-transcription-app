@@ -85,7 +85,7 @@ All recognizer settings (threads, decoding method, endpoint silence, hotwords, l
 
 When the model is replaced, only this file needs to change.
 
-By default the text gets a capital letter and an ending mark per sentence. For English commas, question marks and names, download the [online punctuation model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/punctuation-models) (`sherpa-onnx-online-punct-en-2024-08-06`), put `model.int8.onnx` and `bpe.vocab` in `caecus/models/punct/`, and set `"punctuation": { "model_dir": "punct" }`. It is English only, so sentences with common Filipino words keep using the simple rules.
+By default each sentence gets a capital letter and an ending mark, in English and Filipino. Filipino and English question words (*ano, sino, bakit*, *what, why*, and the particle *ba*) end it with "?", a comma goes before *pero, ngunit, but, however*, and names and places from `caecus/services/proper_nouns.txt` are capitalised. Change any of this under `"punctuation"` in `asr.json` (`question_starters`, `comma_before`, `proper_nouns`, `proper_nouns_file`). For English commas, question marks and names, download the [online punctuation model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/punctuation-models) (`sherpa-onnx-online-punct-en-2024-08-06`), put `model.int8.onnx` and `bpe.vocab` in `caecus/models/punct/`, and set `"punctuation": { "model_dir": "punct" }`. It is English only, so sentences with common Filipino words keep using the simple rules.
 
 ### 3. liblouis (Grade 2 braille)
 
