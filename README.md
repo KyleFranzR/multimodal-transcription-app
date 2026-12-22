@@ -39,15 +39,15 @@ caecus/
 └── models/
     └── main/
         ├── encoder.int8.onnx       # file names can differ, but must contain
-        ├── decoder.int8.onnx       # "encoder", "decoder" or "joiner"
+        ├── decoder.onnx            # "encoder", "decoder" or "joiner"
         ├── joiner.int8.onnx
         ├── tokens.txt
-├── recommended_settings.json   (optional: tuned blank penalties and tail padding, read automatically)
-└── second_pass/                (optional: the same model exported non-streaming, for two-pass recognition)
-    ├── encoder.int8.onnx
-    ├── decoder.onnx
-    ├── joiner.int8.onnx
-    └── tokens.txt
+        ├── recommended_settings.json   # optional: tuned blank penalties and tail padding
+        └── second_pass/                # optional: non-streaming export for two-pass recognition
+            ├── encoder.int8.onnx
+            ├── decoder.onnx
+            ├── joiner.int8.onnx
+            └── tokens.txt
 ```
 
 On Raspberry Pi OS, Tesseract (and liblouis on Trixie or newer) comes from `apt`, so `bin/` can stay empty for those.
@@ -68,12 +68,19 @@ The app uses one speech model. Extract it into `caecus/models/main/`, which is a
 ```text
 caecus/models/main/
 ├── encoder.int8.onnx
-├── decoder.int8.onnx
+├── decoder.onnx
 ├── joiner.int8.onnx
-└── tokens.txt
+├── tokens.txt
+├── recommended_settings.json       # optional, read automatically
+├── asr.json                        # optional, your own overrides
+└── second_pass/                    # optional, enables two-pass recognition
+    ├── encoder.int8.onnx
+    ├── decoder.onnx
+    ├── joiner.int8.onnx
+    └── tokens.txt
 ```
 
-The `.onnx` names can differ (for example without `.int8`), as long as they contain `encoder`, `decoder` or `joiner`. The token file must be named `tokens.txt`.
+The `.onnx` names can differ (for example without `.int8`), as long as they contain `encoder`, `decoder` or `joiner`. The token file must be named `tokens.txt`. `second_pass/` holds the same model exported as non-streaming, with the same four file types.
 
 The model must be a sherpa-onnx **streaming transducer**, with its encoder, decoder and joiner `.onnx` files and `tokens.txt` directly inside the folder (not in a subfolder). Pre-built models are listed in the [sherpa-onnx releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models). Check the licence of the model you choose.
 
