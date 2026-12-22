@@ -1,7 +1,10 @@
-"""Speech-recognition settings. Defaults live here; a model can override them with an `asr.json`
-file placed in its own folder (caecus/models/main/asr.json), so replacing the model needs no code change.
+"""Speech-recognition settings. Order of precedence, lowest first:
+  1. the defaults below,
+  2. the model's own `recommended_settings.json` (best_dev_settings: streaming.tail_sec, streaming.blank_penalty,
+     second_pass.blank_penalty), which ships with the model,
+  3. an `asr.json` in the model folder (caecus/models/main/asr.json), so replacing the model needs no code change.
 Only the keys you want to change need to be in asr.json. Unknown keys are ignored.
-Paths (hotwords_file, bpe_vocab, lm) are relative to the model folder."""
+Paths (hotwords_file, bpe_vocab, lm, second_pass dir) are relative to the model folder."""
 import json
 from pathlib import Path
 
@@ -9,14 +12,25 @@ DEFAULTS = {
     # Recognizer
     "num_threads": 2,
     "feature_dim": 80,
-    "decoding_method": "modified_beam_search",  # or "greedy_search" (slightly faster)
+    "decoding_method": "greedy_search",  # or "modified_beam_search" (slower, little gain for this model)
     "max_active_paths": 4,  # beam width; lower is faster
-    "blank_penalty": 0.0,
+    "blank_penalty": 0.5,  # streaming pass; the model's recommended_settings.json overrides this
     # Endpoints: a pause that ends a sentence. The text before it is finalised and punctuated.
     "enable_endpoint": True,
     "rule1_min_trailing_silence": 2.4,  # seconds of silence when nothing was recognised yet
     "rule2_min_trailing_silence": 1.2,  # seconds of silence after speech ends a sentence
     "rule3_min_utterance_length": 30.0,  # a sentence this long is cut even without a pause
+    # Two-pass recognition: the streaming model shows live text, and at each endpoint the finished segment
+    # is re-decoded by the non-streaming model in `dir` (it sees the whole segment, so it is more accurate).
+    # If the folder is missing, only the streaming pass is used.
+    "second_pass": {
+        "enabled": True,
+        "dir": "second_pass",
+        "num_threads": 2,
+        "decoding_method": "modified_beam_search",  # or "greedy_search" (faster)
+        "max_active_paths": 4,
+        "blank_penalty": 0.0,
+    },
     # Optional extras (empty = off). hotwords need modified_beam_search and a BPE model.
     "hotwords_file": "",
     "hotwords_score": 1.5,
@@ -100,10 +114,29 @@ DEFAULTS = {
 }
 
 
+def _recommended(settings, model_dir):
+    """Apply best_dev_settings from the model's recommended_settings.json, if present."""
+    path = Path(model_dir) / "recommended_settings.json"
+    if not path.is_file():
+        return
+    try:
+        best = json.loads(path.read_text(encoding="utf-8")).get("best_dev_settings", {})
+        streaming, second = best.get("streaming", {}), best.get("second_pass", {})
+        if "tail_sec" in streaming:
+            settings["tail_padding_seconds"] = float(streaming["tail_sec"])
+        if "blank_penalty" in streaming:
+            settings["blank_penalty"] = float(streaming["blank_penalty"])
+        if "blank_penalty" in second:
+            settings["second_pass"]["blank_penalty"] = float(second["blank_penalty"])
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass  # a bad recommendations file must not stop the app; the defaults stay
+
+
 def load(model_dir=None):
-    """Defaults, overridden by the model folder's asr.json when it exists."""
+    """Defaults, then the model's recommended settings, then the model folder's asr.json."""
     settings = {key: (dict(value) if isinstance(value, dict) else value) for key, value in DEFAULTS.items()}
     if model_dir is not None:
+        _recommended(settings, model_dir)
         path = Path(model_dir) / "asr.json"
         if path.is_file():
             try:

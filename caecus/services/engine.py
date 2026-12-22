@@ -12,8 +12,10 @@ from caecus.services.text_format import TextFormatter, load_punctuation_model
 class StreamSession:
     """One transcription. Feed audio as it arrives; each pause finalises a punctuated sentence."""
 
-    def __init__(self, recognizer, settings, formatter, sample_rate=16000):
+    def __init__(self, recognizer, settings, formatter, sample_rate=16000, second_pass=None):
         self._recognizer = recognizer
+        self._second = second_pass  # OfflineRecognizer or None
+        self._segment = []  # audio since the last endpoint, for the second pass
         self._stream = recognizer.create_stream()
         self._rate = sample_rate
         self._chunk = max(1, int(sample_rate * settings["feed_chunk_seconds"]))
@@ -27,6 +29,19 @@ class StreamSession:
         result = self._recognizer.get_result(self._stream)
         return (result.text if hasattr(result, "text") else str(result)).strip()
 
+    def _refine(self, text):
+        """Second pass: re-decode the finished segment with the non-streaming model."""
+        if self._second is None or not self._segment:
+            return text
+        audio = np.concatenate(self._segment)
+        self._segment = []
+        stream = self._second.create_stream()
+        stream.accept_waveform(self._rate, audio)
+        self._second.decode_stream(stream)
+        result = stream.result
+        better = (result.text if hasattr(result, "text") else str(result)).strip()
+        return better or text  # keep the streaming text if the second pass heard nothing
+
     def _decode(self):
         recognizer, stream = self._recognizer, self._stream
         while recognizer.is_ready(stream):
@@ -34,7 +49,8 @@ class StreamSession:
         self._partial = self._raw()
         if self._endpoints and recognizer.is_endpoint(stream):
             if self._partial:
-                self._sentences.append(self._format.sentence(self._partial))
+                self._sentences.append(self._format.sentence(self._refine(self._partial)))
+            self._segment = []
             recognizer.reset(stream)
             self._partial = ""
 
@@ -43,7 +59,10 @@ class StreamSession:
         for start in range(0, len(samples), self._chunk):
             if is_cancelled is not None and is_cancelled():
                 return
-            self._stream.accept_waveform(self._rate, samples[start:start + self._chunk])
+            piece = samples[start:start + self._chunk]
+            if self._second is not None:
+                self._segment.append(np.asarray(piece, dtype=np.float32))
+            self._stream.accept_waveform(self._rate, piece)
             self._decode()
 
     def finish(self):
@@ -55,7 +74,8 @@ class StreamSession:
             recognizer.decode_stream(stream)
         last = self._raw()
         if last:
-            self._sentences.append(self._format.sentence(last))
+            self._sentences.append(self._format.sentence(self._refine(last)))
+        self._segment = []
         self._partial = ""
         return self.text
 
@@ -120,6 +140,7 @@ class ASRService:
         self.formatter = TextFormatter(
             cfg["punctuation"], load_punctuation_model(cfg["punctuation"], self.package_root / "models"),
             model_dir=self.model_dir)
+        self.second_pass = self._load_second_pass(cfg["second_pass"])
         self.recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
             encoder=str(encoder_path),
             decoder=str(decoder_path),
@@ -139,6 +160,30 @@ class ASRService:
             **extras,
         )
 
+    def _load_second_pass(self, sp):
+        """The non-streaming recognizer for the second pass, or None when off or not installed."""
+        if not sp["enabled"]:
+            return None
+        folder = self.model_dir / sp["dir"]
+        files = {
+            "encoder": next(iter(sorted(folder.glob("encoder*.onnx"))), None),
+            "decoder": next(iter(sorted(folder.glob("decoder*.onnx"))), None),
+            "joiner": next(iter(sorted(folder.glob("joiner*.onnx"))), None),
+            "tokens": folder / "tokens.txt",
+        }
+        if not folder.is_dir() or any(f is None or not f.is_file() for f in files.values()):
+            return None
+        return sherpa_onnx.OfflineRecognizer.from_transducer(
+            **{k: str(v) for k, v in files.items()},
+            num_threads=sp["num_threads"],
+            sample_rate=16000,
+            feature_dim=self.settings["feature_dim"],
+            decoding_method=sp["decoding_method"],
+            max_active_paths=sp["max_active_paths"],
+            blank_penalty=sp["blank_penalty"],
+            provider="cpu",
+        )
+
     def _path(self, name):
         return str(self.model_dir / name) if name else ""
 
@@ -154,7 +199,7 @@ class ASRService:
         )
 
     def new_session(self) -> StreamSession:
-        return StreamSession(self.recognizer, self.settings, self.formatter)
+        return StreamSession(self.recognizer, self.settings, self.formatter, second_pass=self.second_pass)
 
     def transcribe_file(self, audio_path: str) -> str:
         """Transcribe a WAV file."""

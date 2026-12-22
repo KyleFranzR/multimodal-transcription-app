@@ -41,7 +41,13 @@ caecus/
         ├── encoder.int8.onnx       # file names can differ, but must contain
         ├── decoder.int8.onnx       # "encoder", "decoder" or "joiner"
         ├── joiner.int8.onnx
-        └── tokens.txt
+        ├── tokens.txt
+├── recommended_settings.json   (optional: tuned blank penalties and tail padding, read automatically)
+└── second_pass/                (optional: the same model exported non-streaming, for two-pass recognition)
+    ├── encoder.int8.onnx
+    ├── decoder.onnx
+    ├── joiner.int8.onnx
+    └── tokens.txt
 ```
 
 On Raspberry Pi OS, Tesseract (and liblouis on Trixie or newer) comes from `apt`, so `bin/` can stay empty for those.
@@ -82,6 +88,10 @@ All recognizer settings (threads, decoding method, endpoint silence, hotwords, l
   "punctuation": { "question_starters": ["ano", "sino", "saan", "bakit", "paano"] }
 }
 ```
+
+Settings are layered: defaults, then the model's `recommended_settings.json`, then `asr.json`.
+
+**Two-pass recognition:** the streaming model shows words live. At each pause the finished sentence is re-decoded by the non-streaming model in `second_pass/`, which sees the whole sentence and is more accurate, and replaces the live text. If the folder is missing, only the streaming pass runs. Turn it off with `"second_pass": { "enabled": false }`; it is the same for live dictation, audio and video files.
 
 When the model is replaced, only this file needs to change.
 
