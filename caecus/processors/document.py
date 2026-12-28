@@ -42,15 +42,21 @@ class DocumentProcessor:
             for number, page in enumerate(pdf, start=1):
                 if is_cancelled and is_cancelled():
                     return ""
-                text = page.get_text(flags=flags).strip() or self._ocr_page(page)
+
+                def page_progress(ratio, before=number - 1):
+                    if progress_callback:
+                        progress_callback((before + ratio) / len(pdf))
+
+                text = page.get_text(flags=flags).strip() or self._ocr_page(page, page_progress, is_cancelled)
                 if text:
                     texts.append(text)
-                if progress_callback:
-                    progress_callback(number / len(pdf))
+                page_progress(1.0)
+            if is_cancelled and is_cancelled():  # during the last page
+                return ""
         return "\n\n".join(texts)
 
     @staticmethod
-    def _ocr_page(page) -> str:
+    def _ocr_page(page, progress=None, is_cancelled=None) -> str:
         """Read a page without text (a scan)."""
         import pymupdf
 
@@ -58,4 +64,5 @@ class DocumentProcessor:
         picture = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), colorspace=pymupdf.csRGB, alpha=False)
         if picture.is_unicolor:
             return ""  # blank page
-        return read_text(Image.frombytes("RGB", (picture.width, picture.height), picture.samples)).strip()
+        image = Image.frombytes("RGB", (picture.width, picture.height), picture.samples)
+        return read_text(image, progress, is_cancelled).strip()

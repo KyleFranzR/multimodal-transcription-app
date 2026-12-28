@@ -63,6 +63,7 @@ class Dictation:
                 feed(data)
 
         if self._cancelled.is_set():
+            session.cancel()
             return
         rest = self.recorder.last_audio()[heard:]  # what was recorded after the last read
         if rest.size:

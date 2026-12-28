@@ -10,6 +10,7 @@ from statistics import median
 
 import numpy as np
 import pytesseract
+from PIL import Image
 
 from caecus import config
 
@@ -36,13 +37,24 @@ _lock = threading.Lock()
 _reader = None
 
 
-def read_text(image):
-    """The text in a PIL image, in reading order, with a blank line between paragraphs."""
+class _Cancelled(Exception):
+    pass
+
+
+def read_text(image, progress=None, is_cancelled=None):
+    """The text in a PIL image, in reading order, with a blank line between paragraphs.
+
+    progress(ratio) is called while reading, and is_cancelled() stops it, which returns "". Both work per line
+    with RapidOCR; Tesseract reads the whole image at once.
+    """
     global _reader
     with _lock:  # the models are loaded once, at the first image, and shared
         if _reader is None:
             _reader = _load()
-        return _reader(image)
+        try:
+            return _reader(image, progress or (lambda ratio: None), is_cancelled or (lambda: False))
+        except _Cancelled:
+            return ""
 
 
 def _load():
@@ -74,13 +86,44 @@ def _rapidocr(settings):
         **{f"{step}.model_path": str(path) for step, path in files.items()},
     })
 
-    def read(image):
-        result = engine(np.asarray(image.convert("RGB"))[:, :, ::-1].copy())  # it expects BGR
+    # A full page takes many seconds, so hook into the reading of each line, for progress and Cancel.
+    lines = {}
+    read_lines, infer = engine.recognize_txt, engine._load_rec_model().session.infer_argmax
+
+    def recognize(pictures):
+        lines.update(total=len(pictures), done=0)
+        return read_lines(pictures)
+
+    def infer_line(batch):
+        if lines["is_cancelled"]():
+            raise _Cancelled
+        result = infer(batch)
+        lines["done"] += 1
+        lines["progress"](0.3 + 0.7 * lines["done"] / lines["total"])  # finding the lines was about a third
+        return result
+
+    engine.recognize_txt = recognize
+    engine._load_rec_model().session.infer_argmax = infer_line
+
+    def read(image, progress, is_cancelled):
+        lines.update(progress=progress, is_cancelled=is_cancelled)
+        result = engine(np.asarray(_pad(image.convert("RGB")))[:, :, ::-1].copy())  # it expects BGR
         if result.boxes is None or not result.txts:
             return ""
         return arrange(result.boxes, [text.translate(_ASCII) for text in result.txts])
 
     return read
+
+
+def _pad(image):
+    """Add space above and below a wide strip, such as one line of text. RapidOCR enlarges images by their
+    short side, so a strip would become huge, which is several times slower and less accurate."""
+    width, height = image.size
+    if height >= width * 3 // 4:
+        return image
+    page = Image.new("RGB", (width, width * 3 // 4), image.getpixel((0, 0)))
+    page.paste(image, (0, (page.height - height) // 2))
+    return page
 
 
 def _tesseract(settings):
@@ -94,7 +137,9 @@ def _tesseract(settings):
     installed = pytesseract.get_languages()
     languages = "+".join(lang for lang in TESSERACT_LANGUAGES if lang in installed) or None
 
-    def read(image):
+    def read(image, _progress, is_cancelled):
+        if is_cancelled():
+            raise _Cancelled
         gray = image.convert("L")
         if max(gray.size) < 1000:  # small text OCRs badly; enlarge
             gray = gray.resize((gray.width * 2, gray.height * 2))

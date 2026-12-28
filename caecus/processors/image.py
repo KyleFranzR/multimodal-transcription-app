@@ -28,9 +28,6 @@ class ImageProcessor:
         if is_cancelled and is_cancelled():
             return ""
 
-        if progress_callback:
-            progress_callback(0.2)
-
         with open_image(path) as img:
             img = ImageOps.exif_transpose(img)  # honour camera rotation
             if img.mode in ("RGBA", "LA", "P"):
@@ -44,7 +41,7 @@ class ImageProcessor:
             if is_cancelled and is_cancelled():
                 return ""
 
-            text = read_text(img)
+            text = read_text(img, progress_callback, is_cancelled)
 
         if progress_callback:
             progress_callback(1.0)

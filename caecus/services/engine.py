@@ -94,6 +94,13 @@ class StreamSession:
         self._sentences = [s if isinstance(s, str) else s[1].result() for s in self._sentences]
         return self.text
 
+    def cancel(self):
+        """The text is not wanted any more: drop the second passes that have not started."""
+        for sentence in self._sentences:
+            if not isinstance(sentence, str):
+                sentence[1].cancel()
+        self._sentences, self._segment, self._partial = [], [], ""
+
     @property
     def text(self):
         """Finished sentences, plus the sentence being spoken (without an ending mark yet)."""

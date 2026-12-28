@@ -75,6 +75,7 @@ class AudioProcessor:
         done = 0
         for chunk in read_audio(path):
             if is_cancelled and is_cancelled():
+                session.cancel()
                 return ""
             session.feed(chunk)
             done += len(chunk)

@@ -103,6 +103,19 @@ def test_cancel_stops_early(asr):
     assert len(progress) == 2
 
 
+def test_cancel_drops_waiting_second_passes(asr):
+    if asr.second_pass is None:
+        pytest.skip("second pass not installed")
+    speech = np.concatenate(list(read_audio(SAMPLE)))
+    session = asr.new_session()
+    session.feed(np.concatenate([speech, np.zeros(32000, dtype=np.float32)] * 2))
+    session.cancel()
+    assert session.text == ""
+    session = asr.new_session()
+    session.feed(speech)
+    assert "yellow lamps" in session.finish()
+
+
 def test_files_without_sound(tmp_path):
     assert probe("storage/samples/silent.mp4")[0] is False
     broken = tmp_path / "broken.mp3"
