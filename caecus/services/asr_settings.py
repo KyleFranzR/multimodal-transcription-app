@@ -1,22 +1,20 @@
-"""Speech-recognition settings. Order of precedence, lowest first:
-  1. the defaults below,
-  2. the model's own `recommended_settings.json` (best_dev_settings: streaming.tail_sec, streaming.blank_penalty,
-     second_pass.blank_penalty), which ships with the model,
-  3. an `asr.json` in the model folder (caecus/models/main/asr.json), so replacing the model needs no code change.
-Only the keys you want to change need to be in asr.json. Unknown keys are ignored.
-Paths (hotwords_file, bpe_vocab, lm, second_pass dir) are relative to the model folder."""
+"""Speech-recognition settings: the defaults below, overridden by caecus/models/settings.json.
+That file holds the values tuned for the installed model, so replacing the model needs no code change.
+Only the keys you want to change need to be in settings.json. Unknown keys are ignored.
+Paths (lm, lodr_fst, second_pass dir) are relative to caecus/models/."""
 import json
 from pathlib import Path
 
-MAIN_MODEL_DIR = Path(__file__).resolve().parents[1] / "models" / "main"
+MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
+MAIN_MODEL_DIR = MODELS_DIR / "asr"
 
 DEFAULTS = {
     # Recognizer
     "num_threads": 2,  # the two passes run side by side: 2 + 2 threads = the 4 cores of the Raspberry Pi 5
     "feature_dim": 80,
-    "decoding_method": "greedy_search",  # or "modified_beam_search" (slower, little gain for this model)
+    "decoding_method": "modified_beam_search",  # or "greedy_search" (faster, but without the language model)
     "max_active_paths": 4,  # beam width; lower is faster
-    "blank_penalty": 0.5,  # streaming pass; the model's recommended_settings.json overrides this
+    "blank_penalty": 0.5,  # streaming pass
     # Endpoints: a pause that ends a sentence. The text before it is finalised and punctuated.
     "enable_endpoint": True,
     "rule1_min_trailing_silence": 2.4,  # seconds of silence when nothing was recognised yet
@@ -27,19 +25,23 @@ DEFAULTS = {
     # If the folder is missing, only the streaming pass is used.
     "second_pass": {
         "enabled": True,
-        "dir": "second_pass",
+        "dir": "asr/second_pass",
         "num_threads": 2,
         "decoding_method": "modified_beam_search",  # or "greedy_search" (faster)
         "max_active_paths": 4,
         "blank_penalty": 0.0,
+        "lm": "",  # same meaning as below, but this pass needs the "no-state" export of the language model
+        "lm_scale": 0.5,
+        "lodr_fst": "",
+        "lodr_scale": 0.0,
     },
-    # Optional extras (empty = off). hotwords need modified_beam_search and a BPE model.
-    "hotwords_file": "",
-    "hotwords_score": 1.5,
-    "modeling_unit": "",  # "bpe" when hotwords are used
-    "bpe_vocab": "",
-    "lm": "",  # external language model for shallow fusion
-    "lm_scale": 0.1,
+    # Language model for the streaming pass ("" = off; beam search only). The files are in
+    # caecus/models/lang/, so settings.json names them as "lang/<file>".
+    "lm": "",
+    "lm_scale": 0.35,
+    "lm_shallow_fusion": True,  # True: guides every step of the search; False: only re-ranks the results
+    "lodr_fst": "",  # 2-gram that offsets what the speech model already learned about word order
+    "lodr_scale": 0.0,  # negative
     # Audio feeding
     "feed_chunk_seconds": 0.2,  # audio given to the recognizer at a time (also the endpoint check rate)
     "tail_padding_seconds": 0.66,  # silence added at the end so the last word is not cut off
@@ -99,7 +101,7 @@ DEFAULTS = {
         # Names that are always capitalised (see proper_nouns.txt). Add more here or in a file.
         "builtin_proper_nouns": True,
         "proper_nouns": [],
-        "proper_nouns_file": "",  # one word or phrase per line, relative to the model folder
+        "proper_nouns_file": "",  # one word or phrase per line, relative to caecus/models/
         # Optional English punctuation and casing model (sherpa-onnx online punctuation: commas,
         # question marks, names). A folder with model.int8.onnx and bpe.vocab, relative to caecus/models/
         # or absolute. "" = off. It is English only, so a sentence with any word below is left to the
@@ -117,49 +119,29 @@ DEFAULTS = {
 }
 
 
-def _recommended(settings, model_dir):
-    """Apply best_dev_settings from the model's recommended_settings.json, if present."""
-    path = Path(model_dir) / "recommended_settings.json"
-    if not path.is_file():
-        return
-    try:
-        best = json.loads(path.read_text(encoding="utf-8")).get("best_dev_settings", {})
-        streaming, second = best.get("streaming", {}), best.get("second_pass", {})
-        if "tail_sec" in streaming:
-            settings["tail_padding_seconds"] = float(streaming["tail_sec"])
-        if "blank_penalty" in streaming:
-            settings["blank_penalty"] = float(streaming["blank_penalty"])
-        if "blank_penalty" in second:
-            settings["second_pass"]["blank_penalty"] = float(second["blank_penalty"])
-    except (OSError, ValueError, AttributeError, TypeError):
-        pass  # a bad recommendations file must not stop the app; the defaults stay
-
-
-def load(model_dir=None):
-    """Defaults, then the model's recommended settings, then the model folder's asr.json."""
+def load(models_dir=MODELS_DIR):
+    """Defaults, then settings.json in the models folder."""
     settings = {key: (dict(value) if isinstance(value, dict) else value) for key, value in DEFAULTS.items()}
-    if model_dir is not None:
-        _recommended(settings, model_dir)
-        path = Path(model_dir) / "asr.json"
-        if path.is_file():
-            try:
-                override = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as exc:
-                raise ValueError(f"Cannot read {path}: {exc}") from exc
-            if isinstance(override, dict):
-                for key, value in override.items():
-                    if key not in settings:
-                        continue
-                    if isinstance(settings[key], dict) and isinstance(value, dict):
-                        settings[key].update({k: v for k, v in value.items() if k in settings[key]})
-                    else:
-                        settings[key] = value
+    path = Path(models_dir) / "settings.json"
+    if path.is_file():
+        try:
+            override = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"Cannot read {path}: {exc}") from exc
+        if isinstance(override, dict):
+            for key, value in override.items():
+                if key not in settings:
+                    continue
+                if isinstance(settings[key], dict) and isinstance(value, dict):
+                    settings[key].update({k: v for k, v in value.items() if k in settings[key]})
+                else:
+                    settings[key] = value
     return settings
 
 
-def capture_latency(model_dir=MAIN_MODEL_DIR):
+def capture_latency(models_dir=MODELS_DIR):
     """Microphone buffer setting for the recorder."""
     try:
-        return load(model_dir)["capture_latency"]
-    except ValueError:  # a broken asr.json is reported by the speech engine; recording still works
+        return load(models_dir)["capture_latency"]
+    except ValueError:  # a broken settings.json is reported by the speech engine; recording still works
         return DEFAULTS["capture_latency"]

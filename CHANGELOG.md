@@ -7,14 +7,15 @@
 ### Added
 
 **Speech recognition**
-* Two-pass recognition for live dictation, audio and video: each finished sentence is re-decoded by the non-streaming model in `caecus/models/main/second_pass/`. Without that folder, only the streaming model is used.
+* Two-pass recognition for live dictation, audio and video: each finished sentence is re-decoded by the non-streaming model in `caecus/models/asr/second_pass/`. Without that folder, only the streaming model is used.
+* Language model (with LODR) for the beam search of both passes, read from `caecus/models/lang/` with the scales in `settings.json`. Without those files, beam search runs without it.
 * Sentence rules for Filipino and English:
   * "?" for questions found by pattern (do/have/will/when/what's..., tag questions, Filipino question words and *ba*/*bang*).
   * "!" for short exclamations.
   * Commas before *pero*, *but* and similar words, and after openers like "Yes,".
   * Capital letters for names, places, months and days (`proper_nouns.txt`).
 * Optional English punctuation and casing model, off by default (see the README).
-* Settings in `caecus/services/asr_settings.py`, which the model's `recommended_settings.json` and your own `asr.json` can override.
+* Settings in `caecus/services/asr_settings.py`, overridden by the values tuned for the model in `caecus/models/settings.json`.
 * `python -m caecus.services.engine <file>` prints a transcription and how long it took.
 
 **Braille**
@@ -32,9 +33,9 @@
 ### Changed
 
 **Speech recognition**
-* The app uses one speech model, loaded from `caecus/models/main/`.
+* The app uses one speech model, loaded from `caecus/models/asr/`. `recommended_settings.json` is no longer read; its values are in `settings.json`.
 * Speech is split into sentences at pauses. Each sentence gets a capital letter and an ending mark, and English "i" becomes "I".
-* The streaming pass uses greedy search, because beam search gave no real gain with this model.
+* Both passes use beam search. The streaming pass is slower than with greedy search; `settings.json` can switch it back (see the README).
 
 **Speed and memory**
 * The two recognition passes run side by side with 2 threads each, to use the 4 cores of the Raspberry Pi 5. Live dictation no longer waits at the end of each sentence, and files finish sooner.
@@ -61,7 +62,7 @@
 * The end of the last word was cut off in audio and video transcripts.
 * Pauses were never used as sentence ends, so a long recording was one unbroken stream.
 * Live dictation boosted the end of a recording differently from the rest, which could change how the last seconds were heard.
-* The recorder ignored `capture_latency` in the model's `asr.json`.
+* The recorder ignored `capture_latency` in `settings.json`.
 
 **Files**
 * Text in Word tables was shown in the preview but missing from the converted text.

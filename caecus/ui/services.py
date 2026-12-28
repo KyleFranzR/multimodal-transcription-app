@@ -3,7 +3,7 @@ import threading
 
 
 class Transcriber:
-    """Runs the processors. The speech model (caecus/models/main) is loaded once in the background."""
+    """Runs the processors. The speech model (caecus/models/asr) is loaded once in the background."""
 
     def __init__(self):
         self._processors = {}  # document / image processors

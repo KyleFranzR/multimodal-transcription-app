@@ -1,0 +1,20 @@
+{
+  "decoding_method": "modified_beam_search",
+  "max_active_paths": 4,
+  "tail_padding_seconds": 0.66,
+  "blank_penalty": 0.5,
+  "lm": "lang/with-state.int8.onnx",
+  "lm_scale": 0.35,
+  "lm_shallow_fusion": true,
+  "lodr_fst": "lang/lodr_2gram.fst",
+  "lodr_scale": -0.15,
+  "second_pass": {
+    "decoding_method": "modified_beam_search",
+    "max_active_paths": 4,
+    "blank_penalty": 0.0,
+    "lm": "lang/no-state.int8.onnx",
+    "lm_scale": 0.5,
+    "lodr_fst": "lang/lodr_2gram.fst",
+    "lodr_scale": -0.4
+  }
+}

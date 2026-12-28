@@ -37,17 +37,21 @@ caecus/
 │       ├── lib/liblouis.so         # Linux / Raspberry Pi
 │       └── share/liblouis/tables/
 └── models/
-    └── main/
-        ├── encoder.int8.onnx       # file names can differ, but must contain
-        ├── decoder.onnx            # "encoder", "decoder" or "joiner"
-        ├── joiner.int8.onnx
-        ├── tokens.txt
-        ├── recommended_settings.json   # optional: tuned blank penalties and tail padding
-        └── second_pass/                # optional: non-streaming export for two-pass recognition
-            ├── encoder.int8.onnx
-            ├── decoder.onnx
-            ├── joiner.int8.onnx
-            └── tokens.txt
+    ├── settings.json               # settings tuned for the model (in the repository)
+    ├── asr/
+    │   ├── encoder.int8.onnx       # file names can differ, but must contain
+    │   ├── decoder.onnx            # "encoder", "decoder" or "joiner"
+    │   ├── joiner.int8.onnx
+    │   ├── tokens.txt
+    │   └── second_pass/            # optional: non-streaming export for two-pass recognition
+    │       ├── encoder.int8.onnx
+    │       ├── decoder.onnx
+    │       ├── joiner.int8.onnx
+    │       └── tokens.txt
+    └── lang/                       # optional: language model for the beam search
+        ├── with-state.int8.onnx
+        ├── no-state.int8.onnx
+        └── lodr_2gram.fst
 ```
 
 On Raspberry Pi OS, Tesseract (and liblouis on Trixie or newer) comes from `apt`, so `bin/` can stay empty for those.
@@ -63,52 +67,56 @@ caecus/bin/Tesseract-OCR/
 
 ### 2. Sherpa-ONNX Speech Models
 
-The app uses one speech model. Extract it into `caecus/models/main/`, which is already in the repository:
+The app uses one speech model and its language model. Put them in `caecus/models/asr/` and `caecus/models/lang/`, which are already in the repository:
 
 ```text
-caecus/models/main/
-├── encoder.int8.onnx
-├── decoder.onnx
-├── joiner.int8.onnx
-├── tokens.txt
-├── recommended_settings.json       # optional, read automatically
-├── asr.json                        # optional, your own overrides
-└── second_pass/                    # optional, enables two-pass recognition
-    ├── encoder.int8.onnx
-    ├── decoder.onnx
-    ├── joiner.int8.onnx
-    └── tokens.txt
+caecus/models/
+├── settings.json                   # settings tuned for the model (in the repository)
+├── asr/
+│   ├── encoder.int8.onnx
+│   ├── decoder.onnx
+│   ├── joiner.int8.onnx
+│   ├── tokens.txt
+│   └── second_pass/                # optional, enables two-pass recognition
+│       ├── encoder.int8.onnx
+│       ├── decoder.onnx
+│       ├── joiner.int8.onnx
+│       └── tokens.txt
+└── lang/                           # optional, language model for the beam search
+    ├── with-state.int8.onnx        # streaming pass
+    ├── no-state.int8.onnx          # second pass
+    └── lodr_2gram.fst
 ```
 
 The `.onnx` names can differ (for example without `.int8`), as long as they contain `encoder`, `decoder` or `joiner`. The token file must be named `tokens.txt`. `second_pass/` holds the same model exported as non-streaming, with the same four file types.
 
-The model must be a sherpa-onnx **streaming transducer**, with its encoder, decoder and joiner `.onnx` files and `tokens.txt` directly inside the folder (not in a subfolder). Pre-built models are listed in the [sherpa-onnx releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models). Check the licence of the model you choose.
+The model must be a sherpa-onnx **streaming transducer**, with its encoder, decoder and joiner `.onnx` files and `tokens.txt` directly inside `asr/` (not in a subfolder). Pre-built models are listed in the [sherpa-onnx releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models). Check the licence of the model you choose.
 
 #### Tuning the speech recognizer
 
-All recognizer settings (threads, decoding method, endpoint silence, hotwords, language model, capitalisation and end punctuation) have defaults in `caecus/services/asr_settings.py`. To change them for a model, put an `asr.json` next to its files and list only the keys you want to change, for example:
+All recognizer settings (threads, decoding method, endpoint silence, language model, capitalisation and end punctuation) have defaults in `caecus/services/asr_settings.py`. `caecus/models/settings.json` overrides them with the values tuned for the current model. Edit that file to change a setting; it only needs the keys that differ from the defaults, for example:
 
 ```json
 {
-  "decoding_method": "greedy_search",
+  "max_active_paths": 4,
   "rule2_min_trailing_silence": 1.0,
   "punctuation": { "question_starters": ["ano", "sino", "saan", "bakit", "paano"] }
 }
 ```
 
-Settings are layered: defaults, then the model's `recommended_settings.json`, then `asr.json`.
+**Beam search and language model:** both passes use `modified_beam_search` with the language model in `caecus/models/lang/`. The file names and scales are in `settings.json`, with paths relative to `caecus/models/`. The language model only works with the speech model it was trained for, so replace them together. If its files are missing, beam search runs without it. If live text falls behind on a slow device, set `"decoding_method": "greedy_search"` in `settings.json`: the live text then skips the language model, and the second pass still uses it.
 
 **Two-pass recognition:** the streaming model shows words live. At each pause the finished sentence is re-decoded by the non-streaming model in `second_pass/`, which sees the whole sentence and is more accurate, and replaces the live text a moment later. This happens in the background, side by side with listening. If the folder is missing, only the streaming pass runs. Turn it off with `"second_pass": { "enabled": false }`; it is the same for live dictation, audio and video files.
 
-**Threads:** each pass uses 2 threads (`num_threads`, and `num_threads` inside `second_pass`), so together they fill the 4 cores of the Raspberry Pi 5. More threads can be slower. To compare settings on your device, change them in `asr.json` and time a recording:
+**Threads:** each pass uses 2 threads (`num_threads`, and `num_threads` inside `second_pass`), so together they fill the 4 cores of the Raspberry Pi 5. More threads can be slower. To compare settings on your device, change them in `settings.json` and time a recording:
 
 ```bash
 python -m caecus.services.engine storage/samples/speech.wav
 ```
 
-When the model is replaced, only `asr.json` needs to change.
+When the model is replaced, update the tuned values in `settings.json` (blank penalties, tail padding, language model scales) to match it.
 
-By default each sentence gets a capital letter and an ending mark, in English and Filipino. Questions are recognised by pattern ("do you...", "what time...", "when did...", "isn't it", Filipino question words and the particles *ba*/*bang*), short exclamations (*wow*, *naku*) get "!", a comma goes before *pero, ngunit, but, however* and after openers such as "Yes," or "Sa totoo lang,", and names and places from `caecus/services/proper_nouns.txt` are capitalised. Every word list is under `"punctuation"` in `asr.json`. The rules read only the text, so a question said in a flat statement form ("you like it?") cannot be told from a statement. For English commas, question marks and names, download the [online punctuation model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/punctuation-models) (`sherpa-onnx-online-punct-en-2024-08-06`), put `model.int8.onnx` and `bpe.vocab` in `caecus/models/punct/`, and set `"punctuation": { "model_dir": "punct" }`. It is English only, so sentences with common Filipino words keep using the simple rules.
+By default each sentence gets a capital letter and an ending mark, in English and Filipino. Questions are recognised by pattern ("do you...", "what time...", "when did...", "isn't it", Filipino question words and the particles *ba*/*bang*), short exclamations (*wow*, *naku*) get "!", a comma goes before *pero, ngunit, but, however* and after openers such as "Yes," or "Sa totoo lang,", and names and places from `caecus/services/proper_nouns.txt` are capitalised. Every word list is under `"punctuation"` in `settings.json`. The rules read only the text, so a question said in a flat statement form ("you like it?") cannot be told from a statement. For English commas, question marks and names, download the [online punctuation model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/punctuation-models) (`sherpa-onnx-online-punct-en-2024-08-06`), put `model.int8.onnx` and `bpe.vocab` in `caecus/models/punct/`, and set `"punctuation": { "model_dir": "punct" }`. It is English only, so sentences with common Filipino words keep using the simple rules.
 
 ### 3. liblouis (Grade 2 braille)
 

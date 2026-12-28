@@ -1,3 +1,4 @@
+import logging
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -8,6 +9,8 @@ import sherpa_onnx
 
 from caecus.services import asr_settings
 from caecus.services.text_format import TextFormatter, load_punctuation_model
+
+log = logging.getLogger(__name__)
 
 
 class StreamSession:
@@ -110,17 +113,17 @@ class StreamSession:
 class ASRService:
     def __init__(
         self,
-        model_dir_name: str = "main",
+        model_dir_name: str = "asr",
     ):
-        self.package_root = Path(__file__).resolve().parents[1]
-        self.model_dir = self.package_root / "models" / model_dir_name
+        self.models_dir = asr_settings.MODELS_DIR
+        self.model_dir = self.models_dir / model_dir_name
 
         if not self.model_dir.is_dir():
             raise FileNotFoundError(
                 f"Model directory not found at: {self.model_dir}"
             )
 
-        self.settings = cfg = asr_settings.load(self.model_dir)
+        self.settings = cfg = asr_settings.load(self.models_dir)
 
         encoder_path = self._find_file(
             ["encoder.int8.onnx", "encoder.onnx", "*encoder*.onnx"]
@@ -143,22 +146,13 @@ class ASRService:
                 raise FileNotFoundError(f"Required model file missing: {file_path}")
 
         method = cfg["decoding_method"]
-        extras = {}
-        if cfg["hotwords_file"]:
-            method = "modified_beam_search"  # hotwords do not work with greedy search
-            extras.update(
-                hotwords_file=self._path(cfg["hotwords_file"]),
-                hotwords_score=cfg["hotwords_score"],
-                modeling_unit=cfg["modeling_unit"],
-                bpe_vocab=self._path(cfg["bpe_vocab"]),
-            )
-        if cfg["lm"]:
-            method = "modified_beam_search"
-            extras.update(lm=self._path(cfg["lm"]), lm_scale=cfg["lm_scale"])
+        lm = self._lm_options(cfg, method)
+        if lm:
+            lm["lm_shallow_fusion"] = cfg["lm_shallow_fusion"]
 
         self.formatter = TextFormatter(
-            cfg["punctuation"], load_punctuation_model(cfg["punctuation"], self.package_root / "models"),
-            model_dir=self.model_dir)
+            cfg["punctuation"], load_punctuation_model(cfg["punctuation"], self.models_dir),
+            models_dir=self.models_dir)
         self._worker = ThreadPoolExecutor(1, thread_name_prefix="second-pass")
         second_pass = self._worker.submit(self._load_second_pass, cfg["second_pass"])  # load both models at once
         self.recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
@@ -177,7 +171,7 @@ class ASRService:
             rule1_min_trailing_silence=cfg["rule1_min_trailing_silence"],
             rule2_min_trailing_silence=cfg["rule2_min_trailing_silence"],
             rule3_min_utterance_length=cfg["rule3_min_utterance_length"],
-            **extras,
+            **lm,
         )
         self.second_pass = second_pass.result()
 
@@ -185,7 +179,7 @@ class ASRService:
         """The non-streaming recognizer for the second pass, or None when off or not installed."""
         if not sp["enabled"]:
             return None
-        folder = self.model_dir / sp["dir"]
+        folder = self.models_dir / sp["dir"]
         files = {
             "encoder": next(iter(sorted(folder.glob("encoder*.onnx"))), None),
             "decoder": next(iter(sorted(folder.glob("decoder*.onnx"))), None),
@@ -203,10 +197,21 @@ class ASRService:
             max_active_paths=sp["max_active_paths"],
             blank_penalty=sp["blank_penalty"],
             provider="cpu",
+            **self._lm_options(sp, sp["decoding_method"]),
         )
 
-    def _path(self, name):
-        return str(self.model_dir / name) if name else ""
+    def _lm_options(self, cfg, method):
+        """Language model arguments for one recognizer. Greedy search cannot use a language model."""
+        if not cfg["lm"] or method != "modified_beam_search":
+            return {}
+        options = {"lm": str(self.models_dir / cfg["lm"]), "lm_scale": cfg["lm_scale"]}
+        if cfg["lodr_fst"]:
+            options.update(lodr_fst=str(self.models_dir / cfg["lodr_fst"]), lodr_scale=cfg["lodr_scale"])
+        missing = [options[key] for key in ("lm", "lodr_fst") if key in options and not Path(options[key]).is_file()]
+        if missing:  # the scales are only right for the full set of files
+            log.warning("Recognising without the language model, missing: %s", ", ".join(missing))
+            return {}
+        return options
 
     def _find_file(self, patterns: list) -> Path:
         for pattern in patterns:

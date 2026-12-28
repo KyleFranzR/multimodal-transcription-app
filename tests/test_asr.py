@@ -10,15 +10,45 @@ from caecus.services import asr_settings
 SAMPLE = "storage/samples/speech.wav"
 
 
-def test_capture_latency_reads_asr_json(tmp_path):
+def test_capture_latency_reads_settings_json(tmp_path):
     assert asr_settings.capture_latency(tmp_path) == "high"
-    (tmp_path / "asr.json").write_text(json.dumps({"capture_latency": "low"}), encoding="utf-8")
+    (tmp_path / "settings.json").write_text(json.dumps({"capture_latency": "low"}), encoding="utf-8")
     assert asr_settings.capture_latency(tmp_path) == "low"
 
 
-def test_capture_latency_survives_broken_asr_json(tmp_path):
-    (tmp_path / "asr.json").write_text("{", encoding="utf-8")
+def test_capture_latency_survives_broken_settings_json(tmp_path):
+    (tmp_path / "settings.json").write_text("{", encoding="utf-8")
     assert asr_settings.capture_latency(tmp_path) == "high"
+
+
+def test_settings_json_overrides_only_its_own_keys(tmp_path):
+    (tmp_path / "settings.json").write_text(json.dumps({"blank_penalty": 0.7, "second_pass": {"lm_scale": 0.2}}),
+                                       encoding="utf-8")
+    settings, defaults = asr_settings.load(tmp_path), asr_settings.DEFAULTS
+    assert settings["blank_penalty"] == 0.7 and settings["second_pass"]["lm_scale"] == 0.2
+    assert settings["second_pass"]["num_threads"] == defaults["second_pass"]["num_threads"]
+    assert defaults["second_pass"]["lm_scale"] != 0.2  # the defaults are not changed
+
+
+def test_project_settings_json_uses_beam_search_and_language_model():
+    raw = json.loads((asr_settings.MODELS_DIR / "settings.json").read_text(encoding="utf-8"))
+    settings = asr_settings.load()
+    for given, used in ((raw, settings), (raw["second_pass"], settings["second_pass"])):
+        assert set(given) <= set(used)  # a misspelled key would be ignored
+        assert used["decoding_method"] == "modified_beam_search" and used["lm"] and used["lodr_fst"]
+
+
+def test_language_model_options(tmp_path):
+    from caecus.services.engine import ASRService
+    service = ASRService.__new__(ASRService)  # without loading a model
+    service.models_dir = tmp_path
+    cfg = {"lm": "a.onnx", "lm_scale": 0.3, "lodr_fst": "c.fst", "lodr_scale": -0.1}
+    (tmp_path / "a.onnx").touch()
+    assert service._lm_options(cfg, "modified_beam_search") == {}  # one file is missing
+    (tmp_path / "c.fst").touch()
+    assert service._lm_options(cfg, "greedy_search") == {}
+    assert service._lm_options(cfg, "modified_beam_search") == {
+        "lm": str(tmp_path / "a.onnx"), "lm_scale": 0.3, "lodr_fst": str(tmp_path / "c.fst"), "lodr_scale": -0.1}
 
 
 @pytest.fixture(scope="module")

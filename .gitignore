@@ -9,10 +9,17 @@ caecus/bin/*
 !caecus/bin/.gitkeep
 caecus/models/*
 !caecus/models/.gitkeep
-# Keep the model folder, but not the model inside it
-!caecus/models/main/
-caecus/models/main/*
-!caecus/models/main/.gitkeep
+!caecus/models/settings.json
+# Keep the model folders and settings, but not the models inside them
+!caecus/models/asr/
+caecus/models/asr/*
+!caecus/models/asr/.gitkeep
+!caecus/models/asr/second_pass/
+caecus/models/asr/second_pass/*
+!caecus/models/asr/second_pass/.gitkeep
+!caecus/models/lang/
+caecus/models/lang/*
+!caecus/models/lang/.gitkeep
 
 # Storage & temp files
 storage/*

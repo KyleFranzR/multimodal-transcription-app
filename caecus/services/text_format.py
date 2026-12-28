@@ -37,7 +37,7 @@ def _read_names(path):
 
 
 class TextFormatter:
-    def __init__(self, cfg, punctuation_model=None, model_dir=None):
+    def __init__(self, cfg, punctuation_model=None, models_dir=None):
         self.model = punctuation_model
         self.skip_model = {w.lower() for w in cfg.get("skip_model_if_words", [])}
         self.enabled = bool(cfg.get("enabled", True))
@@ -70,7 +70,7 @@ class TextFormatter:
         if cfg.get("builtin_proper_nouns", True):
             names += _read_names(_BUILTIN_NAMES)
         if cfg.get("proper_nouns_file"):
-            names += _read_names(Path(model_dir or ".") / cfg["proper_nouns_file"])
+            names += _read_names(Path(models_dir or ".") / cfg["proper_nouns_file"])
         self._names = {}  # first word -> phrases (as word tuples) starting with it, longest first
         for name in names:
             words = tuple(w.lower() for w in _WORD.findall(name))
