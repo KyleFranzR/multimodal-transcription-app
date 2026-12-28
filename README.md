@@ -52,6 +52,9 @@ caecus/
     │   ├── with-state.int8.onnx
     │   ├── no-state.int8.onnx
     │   └── lodr_2gram.fst
+    ├── tts/                        # optional: voices for reading aloud
+    │   ├── filipino/               # model.onnx, tokens.txt
+    │   └── english/                # the files of the Supertonic 3 archive
     └── ocr/                        # reads text in images and scanned PDFs
         ├── PP-OCRv6_det_small.onnx
         ├── PP-OCRv6_rec_small.onnx
@@ -166,6 +169,15 @@ On the Braille screen, **Auto** picks English or Filipino for each paragraph; ch
 
 ---
 
+### 4. Voices (reading the text aloud)
+
+Each voice needs up to about 270 MB of memory. Both are loaded in the background when the app starts, unless **Read new text aloud** is off; then a voice is loaded when it is first used. Settings (speed, threads) are at the top of `caecus/services/read_aloud.py`.
+
+* **Filipino:** put [model.onnx](https://huggingface.co/willwade/mms-tts-multilingual-models-onnx/resolve/main/tgl/model.onnx) and [tokens.txt](https://huggingface.co/willwade/mms-tts-multilingual-models-onnx/resolve/main/tgl/tokens.txt) in `caecus/models/tts/filipino/`. This is Meta's MMS voice, licensed CC BY-NC 4.0: **non-commercial use only**.
+* **English, mixed sentences and numbers:** extract [Supertonic 3](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2) and put its files directly in `caecus/models/tts/english/` (OpenRAIL-M license).
+
+The Raspberry Pi 5 has no headphone jack, so it needs a USB, Bluetooth or HDMI speaker.
+
 ## Installation
 
 1. **Clone the repository:**
@@ -242,6 +254,7 @@ To test in a window instead of fullscreen, set `CAECUS_GEOMETRY`, for example `C
 | Preview before converting | Full-screen step |
 | Copy and save the text | Yes |
 | Typed text input | Yes |
+| Reading the text aloud | Yes, Filipino and English |
 | Braille output | Grade 2, English and Filipino |
 
 Audio preview plays through `ffplay` (`sudo apt install ffmpeg` on Raspberry Pi OS).

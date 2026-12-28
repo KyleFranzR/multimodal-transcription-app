@@ -3,6 +3,7 @@ from pathlib import Path
 
 import customtkinter as ctk
 
+from caecus.services.read_aloud import ReadAloud
 from caecus.ui import theme as T
 from caecus.ui.services import Transcriber
 from caecus.ui.screens.attach import AttachScreen
@@ -25,6 +26,7 @@ class CaecusApp(ctk.CTk):
         ctk.set_widget_scaling(T.SCALE)
         self.last_dir = str(Path.home())
         self.transcriber = Transcriber()
+        self.reader = ReadAloud()
 
         try:
             from caecus.ui.recorder import cleanup_old
@@ -47,6 +49,8 @@ class CaecusApp(ctk.CTk):
             self.screens[cls.name] = cls(self)
         self._current = None
         self.show("attach")
+        if self.screens["edit"].auto_read.get():  # after the speech model, which is needed first
+            self.reader.preload(after=lambda: self.transcriber.wait_until_loaded(120))
         self.after(1500, self._repaint)
 
     def _build_chrome(self):
@@ -100,6 +104,7 @@ class CaecusApp(ctk.CTk):
         current = getattr(self, "_current", None)
         if current is not None:
             current.on_hide()
+        self.reader.close()
         self.transcriber.wait_until_loaded()
         self.destroy()
 

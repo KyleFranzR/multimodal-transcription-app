@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps, ImageTk
 
+from caecus.services.read_aloud import TRANSCRIPTION_COMPLETE
 from caecus.ui import theme as T
 from caecus.ui.player import AudioPlayer, compute_peaks, decode_overview, fmt_time
 from caecus.ui.screens.base import Screen
@@ -799,7 +800,7 @@ class PreviewScreen(Screen):
         self._task = None
         self._reset_buttons()
         if text and text.strip():
-            self.app.show("edit", text=text, source=self.path.name)
+            self.app.show("edit", text=text, source=self.path.name, notice=TRANSCRIPTION_COMPLETE)
         else:
             self.app.status.set("No speech found in this file" if self.kind in ("audio", "video")
                                 else "No text found in this file", "warn")

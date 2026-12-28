@@ -28,6 +28,10 @@
   * PowerPoint: text boxes, tables and grouped shapes, without speaker notes.
   * `.doc` and `.ppt` files are read directly, so Office or LibreOffice is not needed. Files from Office 95 or older must be saved again as `.docx` or `.pptx`.
 
+**Reading aloud**
+* When the text of a file opens, the app says "Transcription complete" and reads the text, offline. For dictated and typed text it says "Text ready" instead. **Stop reading** stops it, **Read aloud** reads the text as edited, and the **Read new text aloud** switch turns the automatic reading off.
+* Filipino sentences use one voice; English, mixed sentences and numbers use another (`caecus/models/tts/`, see the README). Without the voices only these announcements are heard.
+
 **App**
 * `main.py` launcher in the project root.
 

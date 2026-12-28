@@ -3,6 +3,7 @@ from tkinter import filedialog
 
 import customtkinter as ctk
 
+from caecus.services.read_aloud import TEXT_READY
 from caecus.ui import theme as T
 from caecus.ui.screens.base import Screen
 from caecus.ui.widgets import Card, make_tappable, primary_button, secondary_button
@@ -306,7 +307,7 @@ class AttachScreen(Screen):
         if not text.strip():
             self.app.status.set("Type or paste some text first", "warn")
             return
-        self.app.show("edit", text=text, source="Typed text")
+        self.app.show("edit", text=text, source="Typed text", notice=TEXT_READY)
 
     def _load_mics(self):
         try:

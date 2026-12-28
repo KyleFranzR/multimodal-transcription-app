@@ -47,4 +47,5 @@ where = ["."]
 include = ["caecus*"]
 
 [tool.setuptools.package-data]
+"caecus" = ["sounds/*.wav"]
 "caecus.services" = ["proper_nouns.txt"]
