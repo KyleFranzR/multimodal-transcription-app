@@ -17,6 +17,9 @@ caecus/models/asr/*
 !caecus/models/asr/second_pass/
 caecus/models/asr/second_pass/*
 !caecus/models/asr/second_pass/.gitkeep
+!caecus/models/ocr/
+caecus/models/ocr/*
+!caecus/models/ocr/.gitkeep
 !caecus/models/lang/
 caecus/models/lang/*
 !caecus/models/lang/.gitkeep

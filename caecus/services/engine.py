@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import sherpa_onnx
 
+from caecus import config
 from caecus.services import asr_settings
 from caecus.services.text_format import TextFormatter, load_punctuation_model
 
@@ -115,7 +116,7 @@ class ASRService:
         self,
         model_dir_name: str = "asr",
     ):
-        self.models_dir = asr_settings.MODELS_DIR
+        self.models_dir = config.MODELS_DIR
         self.model_dir = self.models_dir / model_dir_name
 
         if not self.model_dir.is_dir():

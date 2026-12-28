@@ -4,6 +4,7 @@ import json
 import numpy as np
 import pytest
 
+from caecus import config
 from caecus.processors.audio import AudioProcessor, probe, read_audio
 from caecus.services import asr_settings
 
@@ -31,7 +32,7 @@ def test_settings_json_overrides_only_its_own_keys(tmp_path):
 
 
 def test_project_settings_json_uses_beam_search_and_language_model():
-    raw = json.loads((asr_settings.MODELS_DIR / "settings.json").read_text(encoding="utf-8"))
+    raw = json.loads((config.MODELS_DIR / "settings.json").read_text(encoding="utf-8"))
     settings = asr_settings.load()
     for given, used in ((raw, settings), (raw["second_pass"], settings["second_pass"])):
         assert set(given) <= set(used)  # a misspelled key would be ignored

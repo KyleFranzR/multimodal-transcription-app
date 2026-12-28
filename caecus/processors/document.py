@@ -1,19 +1,15 @@
 from pathlib import Path
 
-import pytesseract
 from PIL import Image
 
-from caecus.processors.image import configure_tesseract
 from caecus.processors.text_blocks import EXTENSIONS, text_blocks
+from caecus.services.ocr import read_text
 
 MAX_SCAN_PIXELS = 2400  # longest side for OCR. Bigger is slow on the Pi; much smaller garbles small print
 
 
 class DocumentProcessor:
     supported_extensions = {".pdf", *EXTENSIONS}
-
-    def __init__(self):
-        configure_tesseract()
 
     def process(self, file_path: str, progress_callback=None, is_cancelled=None) -> str:
         path = Path(file_path)
@@ -55,16 +51,11 @@ class DocumentProcessor:
 
     @staticmethod
     def _ocr_page(page) -> str:
-        """Read a page without text (a scan) with Tesseract."""
+        """Read a page without text (a scan)."""
         import pymupdf
 
         zoom = min(MAX_SCAN_PIXELS / max(page.rect.width, page.rect.height), 300 / 72)
-        picture = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), colorspace=pymupdf.csGRAY, alpha=False)
+        picture = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), colorspace=pymupdf.csRGB, alpha=False)
         if picture.is_unicolor:
             return ""  # blank page
-        image = Image.frombytes("L", (picture.width, picture.height), picture.samples)
-        try:
-            return pytesseract.image_to_string(image, config="--oem 1 --psm 3 -c tessedit_do_invert=0").strip()
-        except pytesseract.TesseractNotFoundError:
-            # Without this the PDF would just look empty
-            raise RuntimeError("Tesseract is not installed, so scanned PDF pages cannot be read") from None
+        return read_text(Image.frombytes("RGB", (picture.width, picture.height), picture.samples)).strip()

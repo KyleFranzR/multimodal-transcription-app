@@ -5,7 +5,8 @@ Paths (lm, lodr_fst, second_pass dir) are relative to caecus/models/."""
 import json
 from pathlib import Path
 
-MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
+from caecus.config import MODELS_DIR
+
 MAIN_MODEL_DIR = MODELS_DIR / "asr"
 
 DEFAULTS = {

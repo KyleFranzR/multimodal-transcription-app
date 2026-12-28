@@ -32,6 +32,12 @@
 
 ### Changed
 
+**Images and scanned PDFs**
+* Text is read with RapidOCR (PP-OCRv6 models in `caecus/models/ocr/`) instead of Tesseract. It reads tilted, shadowed and coloured pages, *ñ*, and text under a signature far better, but takes longer per page. `caecus/services/ocr.py` can choose the faster `tiny` model.
+* Columns are read one after the other, tables row by row, and paragraphs are separated by a blank line.
+* Tesseract is now the fallback when the models are missing. It also uses the Filipino and Spanish data when installed.
+* `opencv-python` is replaced by `opencv-python-headless`. In an existing environment, run `pip uninstall opencv-python` before `pip install -e .`.
+
 **Speech recognition**
 * The app uses one speech model, loaded from `caecus/models/asr/`. `recommended_settings.json` is no longer read; its values are in `settings.json`.
 * Speech is split into sentences at pauses. Each sentence gets a capital letter and an ending mark, and English "i" becomes "I".

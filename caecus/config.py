@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 PACKAGE_DIR = Path(__file__).resolve().parent
+MODELS_DIR = PACKAGE_DIR / "models"
 
 # Audio Settings
 SAMPLE_RATE = 16000

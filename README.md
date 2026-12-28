@@ -6,7 +6,7 @@ Transcribes spoken speech and files such as documents, image, video, and audio.
 ## Features
 
 * **Speech Transcription:** Record from a microphone and transcribe via `sherpa-onnx`.
-* **Multimodal File Processing:** Supports documents (`.pdf`, `.doc`, `.docx`, `.ppt`, `.pptx`, `.txt`, `.html`), images (`.jpg`, `.png`, `.webp`, `.heic`, `.bmp` via Tesseract OCR), audio files (`.mp3`, `.wav`, `.m4a`, `.ogg`), and video files (`.mp4`, `.mov`, `.webm`).
+* **Multimodal File Processing:** Supports documents (`.pdf`, `.doc`, `.docx`, `.ppt`, `.pptx`, `.txt`, `.html`), images (`.jpg`, `.png`, `.webp`, `.heic`, `.bmp`, read with RapidOCR), audio files (`.mp3`, `.wav`, `.m4a`, `.ogg`), and video files (`.mp4`, `.mov`, `.webm`).
 * **Grade 2 Braille:** Converts the text to contracted English or Filipino braille.
 * **Fully Offline & Edge-Native:** Designed for local inference with zero cloud dependency.
 
@@ -29,7 +29,7 @@ When you are done, the folders should look like this:
 ```text
 caecus/
 ├── bin/
-│   ├── Tesseract-OCR/              # Windows only if not installed system-wide
+│   ├── Tesseract-OCR/              # optional fallback; Windows only if not installed system-wide
 │   │   ├── tesseract.exe
 │   │   └── tessdata/
 │   └── liblouis/                   # Windows, or built from source on Bookworm
@@ -48,17 +48,33 @@ caecus/
     │       ├── decoder.onnx
     │       ├── joiner.int8.onnx
     │       └── tokens.txt
-    └── lang/                       # optional: language model for the beam search
-        ├── with-state.int8.onnx
-        ├── no-state.int8.onnx
-        └── lodr_2gram.fst
+    ├── lang/                       # optional: language model for the beam search
+    │   ├── with-state.int8.onnx
+    │   ├── no-state.int8.onnx
+    │   └── lodr_2gram.fst
+    └── ocr/                        # reads text in images and scanned PDFs
+        ├── PP-OCRv6_det_small.onnx
+        ├── PP-OCRv6_rec_small.onnx
+        ├── PP-OCRv6_det_tiny.onnx  # the two tiny files are only needed for "model": "tiny"
+        ├── PP-OCRv6_rec_tiny.onnx
+        └── ch_ppocr_mobile_v2.0_cls_mobile.onnx
 ```
 
 On Raspberry Pi OS, Tesseract (and liblouis on Trixie or newer) comes from `apt`, so `bin/` can stay empty for those.
 
-### 1. Tesseract OCR
+### 1. OCR (text in images and scanned PDFs)
 
-* Download the Tesseract binaries for your operating system (or install via `sudo apt install tesseract-ocr` on Linux/Raspberry Pi OS).
+Images are read with [RapidOCR](https://github.com/RapidAI/RapidOCR), which runs the PP-OCR models offline. Download these files into `caecus/models/ocr/`:
+
+* [PP-OCRv6_det_small.onnx](https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_small.onnx) and [PP-OCRv6_rec_small.onnx](https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx)
+* [PP-OCRv6_det_tiny.onnx](https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_tiny.onnx) and [PP-OCRv6_rec_tiny.onnx](https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_tiny.onnx) (optional)
+* [ch_ppocr_mobile_v2.0_cls_mobile.onnx](https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv4/cls/ch_ppocr_mobile_v2.0_cls_mobile.onnx)
+
+`SETTINGS` at the top of `caecus/services/ocr.py` chooses the model: `"small"` is the most accurate, `"tiny"` is faster and makes a few more mistakes. If a page takes too long on your device, try `"tiny"` first. The other settings are described there too.
+
+**Tesseract (optional fallback):** used when the RapidOCR models are missing, or with `"engine": "tesseract"`. It is less accurate, mostly on photos. It uses the English, Filipino and Spanish data that is installed; the Spanish data is what reads *ñ*.
+
+* Download the Tesseract binaries for your operating system (or install via `sudo apt install tesseract-ocr tesseract-ocr-fil tesseract-ocr-spa` on Linux/Raspberry Pi OS).
 * Place the folder inside `caecus/bin/` so the path resolves to:
 
 ```text
@@ -168,7 +184,7 @@ On the Braille screen, **Auto** picks English or Filipino for each paragraph; ch
    *Raspberry Pi:*
 ```bash
    sudo apt update
-   sudo apt install ffmpeg tesseract-ocr libportaudio2 python3-tk fonts-dejavu
+   sudo apt install ffmpeg tesseract-ocr tesseract-ocr-fil tesseract-ocr-spa libportaudio2 python3-tk fonts-dejavu
 ```
 
    *Windows:*
@@ -177,7 +193,7 @@ On the Braille screen, **Auto** picks English or Filipino for each paragraph; ch
    winget install UB-Mannheim.TesseractOCR
 ```
 
-   These are needed for audio and video files (FFmpeg), reading text from images (Tesseract),
+   These are needed for audio and video files (FFmpeg), the fallback for reading images (Tesseract),
    microphone recording (`libportaudio2`) and the braille characters (`fonts-dejavu`).
    On Windows, close and reopen the terminal afterwards.
 

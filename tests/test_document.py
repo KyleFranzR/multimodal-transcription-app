@@ -8,6 +8,7 @@ from caecus.processors.document import DocumentProcessor
 from caecus.processors.image import ImageProcessor
 from caecus.processors.text_blocks import read_text_file, text_blocks
 
+OCR_MODEL = config.MODELS_DIR / "ocr" / "PP-OCRv6_rec_small.onnx"
 FOX = "The quick brown fox jumps over the lazy dog 1234567890"
 
 
@@ -43,8 +44,8 @@ def test_pdf_text():
 
 
 def test_scanned_pdf():
-    if not config.TESSERACT_CMD:
-        pytest.skip("Tesseract not installed")
+    if not (config.TESSERACT_CMD or OCR_MODEL.is_file()):
+        pytest.skip("no OCR engine installed")
     assert DocumentProcessor().process("storage/samples/scan.pdf") == FOX
 
 
@@ -123,6 +124,6 @@ def test_office_file_with_password(tmp_path):
 
 @pytest.mark.parametrize("name", ["plain.webp", "plain.heic"])
 def test_image_formats(name):
-    if not config.TESSERACT_CMD:
-        pytest.skip("Tesseract not installed")
+    if not (config.TESSERACT_CMD or OCR_MODEL.is_file()):
+        pytest.skip("no OCR engine installed")
     assert ImageProcessor().process(f"storage/samples/{name}") == FOX
