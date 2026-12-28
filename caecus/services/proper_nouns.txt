@@ -1,254 +1,111 @@
-# Words and phrases that are always capitalised, one per line. Lines starting with # are ignored.
-# Add your own in asr.json ("proper_nouns") or in a file named by "proper_nouns_file".
-# Words that are also common (may, mark, grace, joy, march, will) are left out on purpose.
-pilipinas
-filipino
-filipina
-pilipino
-tagalog
-taglish
-english
-ingles
-maynila
-metro manila
-manila
-quezon city
-lungsod ng quezon
-makati
-pasig
-taguig
-mandaluyong
-marikina
-pasay
-paranaque
-parañaque
-caloocan
-valenzuela
-las piñas
-las pinas
-muntinlupa
-navotas
-malabon
-san juan
-cebu
-davao
-baguio
-iloilo
-bacolod
-cagayan de oro
-zamboanga
-tarlac
-pampanga
-bulacan
-cavite
-laguna
-batangas
-rizal
-quezon
-palawan
-bohol
-leyte
-samar
-mindanao
-luzon
-visayas
-mindoro
-ilocos
-pangasinan
-bicol
-albay
-naga
-legazpi
-tacloban
-dumaguete
-cotabato
-general santos
-puerto princesa
-subic
-clark
-antipolo
-angeles
-olongapo
-cabanatuan
-lucena
-tagaytay
-sagada
-boracay
-siargao
-amerika
-america
-estados unidos
-united states
-japan
-hapon
-tsina
-china
-korea
-singapore
-canada
-australia
-saudi arabia
-dubai
-hong kong
-taiwan
-vietnam
-thailand
-malaysia
-indonesia
-india
-united kingdom
-england
-london
-new york
-california
-texas
-europe
-asia
-africa
-facebook
-google
-youtube
-tiktok
-instagram
-twitter
-messenger
-viber
-gcash
-maya
-jollibee
-manila bay
-edsa
-nlex
-slex
-dswd
-dole
-deped
-ched
-nbi
-pnp
-afp
-lrt
-mrt
-usa
-uk
-un
-unicef
-who
-tip
-enero
-pebrero
-marso
-abril
-mayo
-hunyo
-hulyo
-agosto
-setyembre
-oktubre
-nobyembre
-disyembre
-january
-february
-april
-june
-july
-september
-october
-november
-december
-lunes
-martes
-miyerkules
-huwebes
-biyernes
-sabado
-linggo
-monday
-tuesday
-wednesday
-thursday
-friday
-saturday
-sunday
-pasko
-bagong taon
-mahal na araw
-juan
-jose
-maria
-pedro
-ana
-miguel
-carlos
-antonio
-francisco
-ramon
-rafael
-gabriel
-angelo
-angela
-andrea
-patricia
-jericho
-kyle
-mark anthony
-john
-james
-michael
-david
-daniel
-robert
-william
-richard
-thomas
-charles
-christopher
-joseph
-matthew
-anthony
-mary
-jennifer
-elizabeth
-sarah
-jessica
-emily
-maricel
-jasmine
-bea
-carla
-liza
-rizal
-bonifacio
-aguinaldo
-mabini
-luna
-quezon
-magsaysay
-marcos
-aquino
-duterte
-ramos
-estrada
-arroyo
-macapagal
-laurel
-roxas
-osmena
-dela cruz
-de la cruz
-cruz
-santos
-reyes
-garcia
-mendoza
-bautista
-villanueva
-torres
-flores
-gonzales
-gonzalez
-lopez
-rivera
-navarro
-aquino
-castillo
+# Names that always get their capital letters, written exactly as they should appear.
+# Several can share a line, separated by commas. Lines starting with # are ignored.
+# Endings are recognised too: Tom's, Germans, Pilipinong, mag-Ingles.
+# Words that are also common words (may, mark, grace, joy, will, hapon, linggo, luna,
+# and NASA and Pag-IBIG, because "nasa" is Filipino for "is in" and "pag-ibig" for "love") are left out on purpose.
+# Add your own here, or in settings.json ("punctuation": { "proper_nouns": [...] }).
+
+# ---- Languages, peoples, religions ----
+Filipino, Filipina, Pilipino, Pilipina, Pinoy, Pinay, Tagalog, Taglish, Cebuano, Bisaya, Ilokano, Ilocano, Hiligaynon
+Ilonggo, Bikolano, Waray, Kapampangan, Pangasinense, Tausug, Maranao, Maguindanao, Igorot, Ifugao, Aeta, Lumad, Moro
+Ingles, Inglesa, Amerikano, Kastila, Espanyol, Pranses, Aleman, Italyano, Portuges, Ruso, Tsino, Intsik
+Hapones, Koreano, Indiyano, Arabo, Griyego, Turko, Mehikano, Byetnames, Romano, Europeo, Asyano, Hudyo, Kanadyano
+Muslim, Kristiyano, Katoliko, Budista, Budismo, Protestante, Islam, Kristiyanismo, Hinduismo
+English, American, British, French, German, Spanish, Italian, Portuguese, Russian, Chinese, Japanese, Korean, Indian
+Arabic, Arab, Greek, Turkish, Mexican, Canadian, Australian, European, African, Asian, Dutch, Swedish, Norwegian, Danish
+Finnish, Swiss, Austrian, Belgian, Irish, Scottish, Brazilian, Vietnamese, Thai, Indonesian, Malaysian, Singaporean
+Taiwanese, Egyptian, Israeli, Iranian, Iraqi, Persian, Hebrew, Latin, Ukrainian, Hungarian, Czech, Berber, Esperanto
+Cuban, Hawaiian, Roman, Englishman, Englishmen, Frenchman, Christian, Christianity, Catholic, Protestant, Jewish
+Buddhist, Buddhism, Hindu, Hinduism, Jew, Jews
+
+# ---- Philippines ----
+Pilipinas, Philippines, Philippine, Republika ng Pilipinas, Republic of the Philippines, Luzon, Visayas, Mindanao
+Metro Manila, Manila, Maynila, Quezon City, Lungsod ng Quezon, Lungsod ng Maynila, Makati, Pasig, Taguig, Mandaluyong
+Marikina, Pasay, Parañaque, Paranaque, Caloocan, Kalookan, Valenzuela, Las Piñas, Las Pinas, Muntinlupa, Navotas
+Malabon, San Juan, Pateros, Cubao, Diliman, Tondo, Quiapo, Divisoria, Intramuros, Binondo, Ermita, Malate, Ortigas
+Alabang, Bonifacio Global City, Fairview, Novaliches, Commonwealth Avenue, Rizal Park, Manila Bay, Laguna de Bay
+Pasig River, Ilog Pasig, Abra, Agusan, Aklan, Albay, Apayao, Basilan, Bataan, Batanes, Batangas
+Benguet, Biliran, Bohol, Bukidnon, Bulacan, Cagayan, Camarines Norte, Camarines Sur, Camiguin, Capiz, Catanduanes
+Cavite, Kabite, Cebu, Cotabato, Davao, Guimaras, Ilocos Norte, Ilocos Sur, Ilocos, Iloilo, Isabela, Kalinga, La Union
+Laguna, Lanao del Norte, Lanao del Sur, Leyte, Marinduque, Masbate, Mindoro, Misamis, Mountain Province
+Negros Occidental, Negros Oriental, Negros, Northern Samar, Nueva Ecija, Nueva Vizcaya, Palawan, Pampanga, Pangasinan
+Quezon, Quirino, Rizal, Romblon, Samar, Sarangani, Siquijor, Sorsogon, Sultan Kudarat, Sulu, Surigao, Tarlac, Tawi-Tawi
+Zambales, Zamboanga, Bicol, Bikol, Cordillera, Calabarzon, Mimaropa, Caraga, Bangsamoro
+Baguio, Bacolod, Cagayan de Oro, Tacloban, Dumaguete, General Santos, Puerto Princesa, Subic, Antipolo, Angeles City
+Olongapo, Cabanatuan, Lucena, Tagaytay, Sagada, Boracay, Siargao, Legazpi, Naga City, Dagupan, Vigan, Laoag, Tuguegarao
+Santiago, Malolos, Meycauayan, San Fernando, San Pablo, Calamba, Santa Rosa, Biñan, Dasmariñas, Bacoor, Imus, Lipa
+Butuan, Iligan, Marawi, Koronadal, Tagum, Digos, Ormoc, Roxas City, Kalibo, El Nido, Coron, Banaue, Mount Apo
+Bundok Apo, Mount Mayon, Bulkang Mayon, Mayon Volcano, Bulkang Taal, Taal Volcano, Pinatubo, Mount Pulag
+Malacañang, Malacanang, Luneta, EDSA, NLEX, SLEX, NAIA, LRT, MRT, PNR, SM, Jollibee, GCash, PhilHealth, SSS
+GSIS, BIR, DepEd, CHED, TESDA, DOST, DOH, DOLE, DSWD, DILG, DPWH, DTI, DENR, NBI, PNP, AFP, PAGASA, PHIVOLCS, COMELEC
+Meralco, PLDT, ABS-CBN, GMA, PRC, PSA, LTO, LTFRB, MMDA, OFW, OFWs, Katipunan, Noli Me Tangere, El Filibusterismo
+Technological Institute of the Philippines, University of the Philippines, Unibersidad ng Pilipinas, Ateneo, La Salle
+University of Santo Tomas, UST, Adamson, Mapua, FEU, Araneta
+
+# ---- World ----
+Amerika, America, Estados Unidos, United States of America, United States, the US, USA, United Kingdom, the UK
+Great Britain, Britain, England, Inglatera, Scotland, Ireland, Wales, London, Londres, Canada, Kanada, Mexico, Mehiko
+Brazil, Brasil, Argentina, Chile, Peru, Colombia, Venezuela, Cuba, France, Pransiya, Pransya, Paris, Germany, Alemanya
+Berlin, Spain, Espanya, Madrid, Barcelona, Portugal, Italy, Italya, Rome, Roma, Vatican, Vatikano, Greece, Gresya
+Athens, Netherlands, Olanda, Belgium, Switzerland, Austria, Vienna, Sweden, Norway, Denmark, Finland, Iceland, Poland
+Russia, Rusya, Moscow, Ukraine, Ukranya, Hungary, Romania, Soviet Union, Europe, Europa, European Union, Africa, Aprika, Egypt
+Ehipto, Cairo, Algeria, Morocco, Nigeria, Kenya, South Africa, Ethiopia, Israel, Jerusalem, Palestine, Lebanon, Syria
+Iraq, Iran, Kuwait, Qatar, Bahrain, Saudi Arabia, Saudi, Riyadh, Dubai, Abu Dhabi, Middle East, Gitnang Silangan, Asia
+Asya, Southeast Asia, Japan, Tokyo, Osaka, Kyoto, Nagoya, Yokohama, Kobe, Hiroshima, Hokkaido, China, Tsina, Beijing
+Shanghai, Hong Kong, Macau, Taiwan, Taipei, Mongolia, South Korea, North Korea, Korea, Seoul, Vietnam, Hanoi, Thailand
+Bangkok, Cambodia, Myanmar, Malaysia, Kuala Lumpur, Singapore, Indonesia, Jakarta, Brunei, India, New Delhi
+Pakistan, Bangladesh, Sri Lanka, Nepal, Afghanistan, Kazakhstan, Australia, Sydney, Melbourne, New Zealand, Guam
+New York City, New York, Los Angeles, San Francisco, San Diego, Las Vegas, Chicago, Boston, Washington, Seattle, Houston
+Dallas, Miami, Philadelphia, Detroit, Hollywood, California, Texas, Florida, Hawaii, Alaska, Virginia, Ohio, Michigan
+Wall Street, White House, Harvard, Oxford, Cambridge, Toronto, Vancouver, Montreal, North America, South America
+Latin America, Pacific Ocean, Karagatang Pasipiko, Pasipiko, Atlantic Ocean, Atlantic, Mediterranean, Mediteraneo
+Milky Way, Marte, Saturn, Jupiter, Hupiter, Neptune, Neptuno, Uranus, Pluto, Mount Fuji, Mount Everest, Niagara Falls
+
+# ---- Days, months, holidays ----
+Lunes, Martes, Miyerkules, Miyerkoles, Huwebes, Biyernes, Sabado, Araw ng Linggo
+Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday
+Enero, Pebrero, Marso, Abril, Mayo, Hunyo, Hulyo, Agosto, Setyembre, Oktubre, Nobyembre, Disyembre
+January, February, April, June, July, August, September, October, November, December
+Pasko, Paskong, Araw ng Pasko, Bisperas ng Pasko, Mahal na Araw, Semana Santa, Biyernes Santo, Undas, Todos los Santos
+Araw ng Kalayaan, Araw ng mga Patay, Araw ng mga Puso, Simbang Gabi, Noche Buena, Buwan ng Wika, Linggo ng Wika
+Christmas Eve, Christmas Day, Christmas, New Year's Eve, New Year's Day, Holy Week, Good Friday, Easter, Halloween
+Thanksgiving, Valentine's Day, Independence Day, Ramadan, Hanukkah, Olympics, Olympic
+World War One, World War Two, World War I, World War II
+
+# ---- Faith, books, brands, abbreviations ----
+Diyos, Panginoon, God, Jesus Christ, Jesus, Jesucristo, Hesukristo, Hesus, Kristo, Christ, Birheng Maria, Virgin Mary
+Santo Papa, Allah, Buddha, Bible, Bibliya, Quran, Koran, Santo Niño, Santo Tomas, Iglesia ni Cristo, Sto. Niño
+Facebook, Google, YouTube, TikTok, Instagram, Twitter, Messenger app, Viber, WhatsApp, Gmail, Netflix, Spotify, Zoom app
+Microsoft, Windows app, iPhone, iPad, Android, Samsung, Toyota, Honda, Shopee, Lazada, McDonald's, Starbucks, Wikipedia
+Coca-Cola, Tatoeba, Wi-Fi, Raspberry Pi, Arduino, Python
+TV, CD, DVD, PC, USB, GPS, ATM, DNA, AIDS, HIV, COVID, UFO, FBI, CIA, UNICEF, UNESCO, NATO, ASEAN, the UN
+United Nations, PDF, CEO, NBA, PBA, UAAP, BPO, PWD, PWDs, OK, SMS, CCTV
+
+# ---- People ----
+Rizal, Jose Rizal, José Rizal, Andres Bonifacio, Bonifacio, Emilio Aguinaldo, Aguinaldo, Apolinario Mabini, Mabini
+Juan Luna, Antonio Luna, Melchora Aquino, Gabriela Silang, Lapu-Lapu, Magellan, Magsaysay, Marcos, Duterte, Ramos
+Estrada, Arroyo, Macapagal, Roxas, Osmeña, Osmena, Aquino, Robredo, Pacquiao, Leni, Bongbong, Obama, Trump, Biden
+Lincoln, Shakespeare, Einstein, Newton, Picasso, Mozart, Beethoven, Napoleon, Columbus, Gandhi, Mandela, Louis Braille
+Dela Cruz, De la Cruz, De los Santos, Delos Santos, De Leon, Del Rosario, De Guzman, Dela Rosa, De Jesus, De Castro
+Cruz, Santos, Reyes, Garcia, Mendoza, Bautista, Villanueva, Torres, Gonzales, Gonzalez, Lopez, Rivera, Navarro
+Castillo, Ocampo, Fernandez, Hernandez, Rodriguez, Ramirez, Martinez, Perez, Sanchez, Aguilar, Mercado, Santiago
+Domingo, Pascual, Salazar, Soriano, Valdez, Velasco, Francisco, Tolentino, Dizon, Pangilinan, Sarmiento
+Concepcion, Alvarez, Morales, Romero, Gutierrez, Diaz, Jimenez, Ibañez, Muñoz, Peña, Nuñez, Marquez, Vergara
+Juan, Jose, José, Maria, Pedro, Miguel, Carlos, Antonio, Ramon, Rafael, Gabriel, Angelo, Angela, Andrea, Patricia
+Jericho, Kyle, Mark Anthony, Andres, Emilio, Eduardo, Ernesto, Fernando, Ricardo, Roberto, Rodrigo, Rolando, Ronaldo
+Alfredo, Alberto, Armando, Arturo, Benigno, Cesar, Danilo, Diego, Felipe, Gregorio, Ignacio, Isidro, Joaquin, Julio
+Leonardo, Lorenzo, Luis, Manuel, Mario, Mateo, Nestor, Pablo, Tomas, Vicente, Ariel, Joel, Noel, Rico, Paolo, Marco
+Ana, Anna, Amanda, Beatriz, Bea, Carla, Carmen, Catalina, Clarisa, Corazon, Cristina, Dolores, Elena, Imelda, Isabel
+Josefa, Juana, Julia, Kristine, Leonora, Liza, Lourdes, Luisa, Luz, Marisol, Maricel, Marites, Mayumi, Melissa
+Mercedes, Rosario, Teresa, Teresita, Theresa, Jasmine, Nicole, Nikole, Shaira, Janine, Katrina, Kathryn, Camille
+Tom, John, James, Michael, Mike, David, Daniel, Danny, Robert, Bob, William, Richard, Thomas, Charles, Charlie
+Christopher, Chris, Joseph, Joe, Matthew, Anthony, Tony, George, Edward, Kevin, Brian, Steven, Steve, Paul, Andrew
+Joshua, Kenneth, Ken, Peter, Henry, Harry, Jack, Jackson, Jason, Justin, Ryan, Jacob, Nicholas, Jonathan, Larry
+Scott, Eric, Stephen, Jim, Jimmy, Johnny, Jerry, Alex, Alexander, Adam, Samuel, Sam, Benjamin, Ben, Simon, Leo, Karl
+Oliver, Louis, Albert, Alan, Arthur, Walter, Roger, Philip, Martin, Patrick, Dennis, Fred, Ted, Greg, Gary, Carl, Ivan
+Boris, Ali, Mohammed, Muhammad, Ahmed, Sami, Fadil, Ziri, Yanni, Mennad, Hanako, Marika
+Mary, Jennifer, Elizabeth, Sarah, Jessica, Emily, Linda, Barbara, Susan, Margaret, Nancy, Lisa, Betty, Sandra
+Ashley, Kimberly, Donna, Michelle, Carol, Laura, Amy, Kate, Kathy, Karen, Helen, Jane, Janet, Alice, Ann, Anne, Marie
+Julie, Lucy, Emma, Olivia, Sophia, Sophie, Diana, Layla, Rima, Cindy, Judy, Ellen, Nellie, Cassandra, Jenny, Meg, Yumi
+Smith, Jones, Johnson, Williams, Davis, Wilson, Anderson, Taylor, Thompson, Clark, Lewis
+Tanaka, Yamada, Suzuki, Sato, Lee

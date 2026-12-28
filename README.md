@@ -110,13 +110,13 @@ The model must be a sherpa-onnx **streaming transducer**, with its encoder, deco
 
 #### Tuning the speech recognizer
 
-All recognizer settings (threads, decoding method, endpoint silence, language model, capitalisation and end punctuation) have defaults in `caecus/services/asr_settings.py`. `caecus/models/settings.json` overrides them with the values tuned for the current model. Edit that file to change a setting; it only needs the keys that differ from the defaults, for example:
+All recognizer settings (threads, decoding method, endpoint silence, language model and so on) have defaults in `caecus/services/asr_settings.py`. `caecus/models/settings.json` overrides them with the values tuned for the current model. Edit that file to change a setting; it only needs the keys that differ from the defaults, for example:
 
 ```json
 {
   "max_active_paths": 4,
   "rule2_min_trailing_silence": 1.0,
-  "punctuation": { "question_starters": ["ano", "sino", "saan", "bakit", "paano"] }
+  "punctuation": { "proper_nouns": ["Barangay Malinis"] }
 }
 ```
 
@@ -132,7 +132,15 @@ python -m caecus.services.engine storage/samples/speech.wav
 
 When the model is replaced, update the tuned values in `settings.json` (blank penalties, tail padding, language model scales) to match it.
 
-By default each sentence gets a capital letter and an ending mark, in English and Filipino. Questions are recognised by pattern ("do you...", "what time...", "when did...", "isn't it", Filipino question words and the particles *ba*/*bang*), short exclamations (*wow*, *naku*) get "!", a comma goes before *pero, ngunit, but, however* and after openers such as "Yes," or "Sa totoo lang,", and names and places from `caecus/services/proper_nouns.txt` are capitalised. Every word list is under `"punctuation"` in `settings.json`. The rules read only the text, so a question said in a flat statement form ("you like it?") cannot be told from a statement. For English commas, question marks and names, download the [online punctuation model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/punctuation-models) (`sherpa-onnx-online-punct-en-2024-08-06`), put `model.int8.onnx` and `bpe.vocab` in `caecus/models/punct/`, and set `"punctuation": { "model_dir": "punct" }`. It is English only, so sentences with common Filipino words keep using the simple rules.
+**Punctuation and capital letters:** the speech model writes plain lower-case text, so each finished sentence gets its capital letters, commas and ending mark from rules, in English and Filipino:
+
+* `caecus/services/punctuation_rules.py` has the word lists: what makes a question ("do you...", "what time...", "isn't it", *ano*, *ba*), what gets "!", where commas go, and which words come before a person's name (*si*, *ni*, *kay*).
+* `caecus/services/proper_nouns.txt` has the names of places, people, days, months and brands, written as they should appear (`YouTube`, `LRT`). Add your own there.
+* `caecus/services/text_format.py` applies them.
+
+You can also change a list without editing the code, under `"punctuation"` in `settings.json`; it then replaces the whole list. The rules read only the text, so a question said in a flat statement form ("you like it?") cannot be told from a statement.
+
+For English commas, question marks and names, download the [online punctuation model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/punctuation-models) (`sherpa-onnx-online-punct-en-2024-08-06`), put `model.int8.onnx` and `bpe.vocab` in `caecus/models/punct/`, and set `"punctuation": { "model_dir": "punct" }`. It is English only, so sentences with common Filipino words keep using the simple rules.
 
 ### 3. liblouis (Grade 2 braille)
 

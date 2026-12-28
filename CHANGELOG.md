@@ -10,10 +10,11 @@
 * Two-pass recognition for live dictation, audio and video: each finished sentence is re-decoded by the non-streaming model in `caecus/models/asr/second_pass/`. Without that folder, only the streaming model is used.
 * Language model (with LODR) for the beam search of both passes, read from `caecus/models/lang/` with the scales in `settings.json`. Without those files, beam search runs without it.
 * Sentence rules for Filipino and English:
-  * "?" for questions found by pattern (do/have/will/when/what's..., tag questions, Filipino question words and *ba*/*bang*).
-  * "!" for short exclamations.
-  * Commas before *pero*, *but* and similar words, and after openers like "Yes,".
-  * Capital letters for names, places, months and days (`proper_nouns.txt`).
+  * "?" for questions found by pattern (do/have/will/when/what's..., tag questions, Filipino question words and *ba*/*bang*), also after an opener, a name or an "if" clause.
+  * "!" for exclamations like "What a beautiful day!" and "Naku!".
+  * Commas before *pero*, *but* and similar words, after openers like "Yes,", after "if" and "when" clauses, and before tags like "isn't it".
+  * Capital letters for names, places, months and days (`proper_nouns.txt`), and for any name after *si*, *ni*, *kay* or *sina*.
+  * The word lists are in `caecus/services/punctuation_rules.py`.
 * Optional English punctuation and casing model, off by default (see the README).
 * Settings in `caecus/services/asr_settings.py`, overridden by the values tuned for the model in `caecus/models/settings.json`.
 * `python -m caecus.services.engine <file>` prints a transcription and how long it took.
@@ -34,6 +35,7 @@
 
 **Images and scanned PDFs**
 * Text is read with RapidOCR (PP-OCRv6 models in `caecus/models/ocr/`) instead of Tesseract. It reads tilted, shadowed and coloured pages, *ñ*, and text under a signature far better, but takes longer per page. `caecus/services/ocr.py` can choose the faster `tiny` model.
+* Progress is shown for each line read, and Cancel works in the middle of a page.
 * Columns are read one after the other, tables row by row, and paragraphs are separated by a blank line.
 * Tesseract is now the fallback when the models are missing. It also uses the Filipino and Spanish data when installed.
 * `opencv-python` is replaced by `opencv-python-headless`. In an existing environment, run `pip uninstall opencv-python` before `pip install -e .`.
