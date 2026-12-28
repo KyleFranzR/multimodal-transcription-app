@@ -1,16 +1,41 @@
-from io import BytesIO
+import codecs
 from pathlib import Path
-import docx
-import pypdf
+
 import pytesseract
 from PIL import Image
 
 from caecus.processors.image import configure_tesseract
 
+MAX_SCAN_PIXELS = 2400  # longest side for OCR. Bigger is slow on the Pi; much smaller garbles small print
+
+
+def read_text_file(path) -> str:
+    """Text of a .txt file saved as UTF-8, UTF-16 (Notepad "Unicode") or Windows-1252."""
+    data = Path(path).read_bytes()
+    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return data.decode("utf-16", errors="ignore")
+    text = data.decode("utf-8-sig", errors="ignore")
+    if text.isascii() and not data.isascii() and not data.startswith(codecs.BOM_UTF8):
+        text = data.decode("cp1252", errors="ignore")  # none of its accented letters were valid UTF-8
+    return text
+
+
+def _docx_blocks(document):
+    """Paragraphs and table rows, in the order they appear."""
+    from docx.table import Table
+    for block in document.iter_inner_content():
+        if not isinstance(block, Table):
+            yield block.text
+            continue
+        for row in block.rows:
+            cells = {cell._tc: cell.text.strip() for cell in row.cells}  # a merged cell is listed repeatedly
+            yield " | ".join(text for text in cells.values() if text)
+
 
 class DocumentProcessor:
+    supported_extensions = {".docx", ".pdf", ".txt"}
+
     def __init__(self):
-        self.supported_extensions = {".docx", ".pdf", ".txt"}
         configure_tesseract()
 
     def process(self, file_path: str, progress_callback=None, is_cancelled=None) -> str:
@@ -19,105 +44,51 @@ class DocumentProcessor:
             raise FileNotFoundError(f"Document file not found: {file_path}")
 
         ext = path.suffix.lower()
-        if ext == ".txt":
-            return self._extract_txt(path, progress_callback, is_cancelled)
-        elif ext == ".docx":
-            return self._extract_docx(path, progress_callback, is_cancelled)
-        elif ext == ".pdf":
+        if ext == ".pdf":
             return self._extract_pdf(path, progress_callback, is_cancelled)
+        if ext == ".txt":
+            text = read_text_file(path).strip()
+        elif ext == ".docx":
+            import docx
+            blocks = (block.strip() for block in _docx_blocks(docx.Document(path)))
+            text = "\n\n".join(block for block in blocks if block)
         else:
             raise ValueError(f"Unsupported document extension: {ext}")
-
-    def _extract_txt(self, path: Path, progress_callback, is_cancelled) -> str:
-        """Lightweight native text extraction for .txt files."""
-        if is_cancelled and is_cancelled():
-            return ""
-
-        try:
-            with open(path, "r", encoding="utf-8", errors="ignore") as f:
-                content = f.read().strip()
-        except Exception as e:
-            raise RuntimeError(f"Failed to read text file: {e}")
-
         if progress_callback:
             progress_callback(1.0)
-
-        return content
-
-    def _extract_docx(self, path: Path, progress_callback, is_cancelled) -> str:
-        doc = docx.Document(path)
-        paragraphs = doc.paragraphs
-        total = len(paragraphs)
-        if total == 0:
-            return ""
-
-        extracted = []
-        step = max(1, total // 50)
-
-        for i, p in enumerate(paragraphs):
-            if is_cancelled and is_cancelled():
-                return ""
-
-            text = p.text.strip()
-            if text:
-                extracted.append(text)
-
-            if progress_callback and (i % step == 0 or i == total - 1):
-                progress_callback((i + 1) / total)
-
-        return "\n\n".join(extracted)
+        return text
 
     def _extract_pdf(self, path: Path, progress_callback, is_cancelled) -> str:
-        reader = pypdf.PdfReader(path)
-        total_pages = len(reader.pages)
-        if total_pages == 0:
-            return ""
+        import pymupdf
 
-        text_pages = []
-        step = max(1, total_pages // 50)
+        # Without this flag "fi" and "fl" can come out as single characters that braille has no sign for.
+        flags = pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_PRESERVE_LIGATURES
+        texts = []
+        with pymupdf.open(path) as pdf:
+            if pdf.needs_pass:
+                raise RuntimeError("the PDF is protected with a password")
+            for number, page in enumerate(pdf, start=1):
+                if is_cancelled and is_cancelled():
+                    return ""
+                text = page.get_text(flags=flags).strip() or self._ocr_page(page)
+                if text:
+                    texts.append(text)
+                if progress_callback:
+                    progress_callback(number / len(pdf))
+        return "\n\n".join(texts)
 
-        for i, page in enumerate(reader.pages):
-            if is_cancelled and is_cancelled():
-                return ""
+    @staticmethod
+    def _ocr_page(page) -> str:
+        """Read a page without text (a scan) with Tesseract."""
+        import pymupdf
 
-            extracted = page.extract_text()
-
-            # Fast OCR fallback tuned specifically for Pi 5 ARM CPU
-            if not extracted or not extracted.strip():
-                ocr_text = []
-                for img_obj in page.images:
-                    if is_cancelled and is_cancelled():
-                        return ""
-                    try:
-                        img = Image.open(BytesIO(img_obj.data))
-
-                        # 1. Downscale very large scans to save CPU on Pi 5. Going much
-                        #    below 2400px garbles small print on a full page.
-                        if max(img.size) > 2400:
-                            img.thumbnail((2400, 2400), Image.Resampling.BILINEAR)
-
-                        # 2. Convert to Grayscale
-                        if img.mode != "L":
-                            img = img.convert("L")
-
-                        # 3. Fast Tesseract flags for Pi 5
-                        txt = pytesseract.image_to_string(
-                            img, config="--oem 1 --psm 3 -c tessedit_do_invert=0"
-                        ).strip()
-
-                        if txt:
-                            ocr_text.append(txt)
-                    except pytesseract.TesseractNotFoundError:
-                        # Without this the PDF would just look empty
-                        raise RuntimeError("Tesseract is not installed, so scanned PDF pages cannot be read")
-                    except Exception:
-                        pass  # one unreadable image should not stop the document
-                extracted = "\n".join(ocr_text)
-
-            if extracted and extracted.strip():
-                text_pages.append(extracted.strip())
-
-            if progress_callback and (i % step == 0 or i == total_pages - 1):
-                progress_callback((i + 1) / total_pages)
-
-        return "\n\n".join(text_pages)
+        zoom = min(MAX_SCAN_PIXELS / max(page.rect.width, page.rect.height), 300 / 72)
+        picture = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), colorspace=pymupdf.csGRAY, alpha=False)
+        if picture.is_unicolor:
+            return ""  # blank page
+        image = Image.frombytes("L", (picture.width, picture.height), picture.samples)
+        try:
+            return pytesseract.image_to_string(image, config="--oem 1 --psm 3 -c tessedit_do_invert=0").strip()
+        except pytesseract.TesseractNotFoundError:
+            # Without this the PDF would just look empty
+            raise RuntimeError("Tesseract is not installed, so scanned PDF pages cannot be read") from None

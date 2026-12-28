@@ -1,22 +1,21 @@
+import tkinter as tk
 from pathlib import Path
 
 import customtkinter as ctk
-from PIL import Image, ImageOps
+import cv2
+import numpy as np
+from PIL import Image, ImageOps, ImageTk
 
 from caecus.ui import theme as T
+from caecus.ui.player import AudioPlayer, compute_peaks, decode_overview, fmt_time
 from caecus.ui.screens.base import Screen
 from caecus.ui.tasks import Task
-from caecus.ui.player import AudioPlayer, compute_peaks, decode_overview, fmt_time
 from caecus.ui.widgets import Card, Waveform, primary_button, secondary_button
 
-import tkinter as tk
-from PIL import Image, ImageOps, ImageTk
+cv2.setNumThreads(1)  # more threads only add CPU load when resizing small preview frames
 
 MAX_TEXT_CHARS = 3000
 MAX_IMAGE_PIXELS = 16_000_000  # largest zoomed picture to build; more can exhaust the Pi's memory
-import cv2
-import numpy as np
-cv2.setNumThreads(1)  # more threads only add CPU load when resizing small preview frames
 VIDEO_BOX = (480, 150)  # fixed preview size (logical px, 16:9)
 HEADINGS = {
     "image": ("Preview image", "Check your attachment before converting."),
@@ -74,8 +73,6 @@ class PreviewScreen(Screen):
         self.convert_btn = primary_button(self.actions, "Convert to text", self._convert, width=180)
         self.convert_btn.grid(row=0, column=2, sticky="e")
 
-
-    
     def _draw_image(self):
         if not hasattr(self, "_image_canvas"):
             return
@@ -95,34 +92,10 @@ class PreviewScreen(Screen):
         shown = img.resize((width, height), resampling)
         self._image_photo = ImageTk.PhotoImage(shown)
 
-        self._image_canvas.delete("all")
-
-        # Center the image when it fits inside the preview area.
-        canvas_w = self._image_canvas.winfo_width()
-        canvas_h = self._image_canvas.winfo_height()
-
-        x = max(0, (canvas_w - width) // 2)
-        y = max(0, (canvas_h - height) // 2)
-
-        self._image_canvas.create_image(
-            x, y,
-            anchor="nw",
-            image=self._image_photo
-        )
-
-        self._image_canvas.configure(
-            scrollregion=(
-                0, 0,
-                max(canvas_w, width),
-                max(canvas_h, height)
-            )
-        )
-
+        self._show_on_canvas(self._image_canvas, self._image_photo)
         self._zoom_label.configure(
             text=f"{self._image_zoom * 100:.0f}%"
         )
-
-
 
     def _zoom_image(self, factor):
         self._image_zoom = max(
@@ -130,11 +103,9 @@ class PreviewScreen(Screen):
         )
         self._draw_image()
 
-
     def _reset_image_zoom(self):
         self._image_zoom = 1.0
         self._draw_image()
-
 
     def _on_image_canvas_resize(self, event):
         if not hasattr(self, "_image_original"):
@@ -179,7 +150,7 @@ class PreviewScreen(Screen):
             elif self.path.suffix.lower() == ".pdf":
                 self._render_pdf(size)
             elif self.path.suffix.lower() == ".docx":
-                self._render_docx(size)    
+                self._render_docx(size)
             else:
                 self._render_text(size)
         except Exception as exc:
@@ -204,20 +175,28 @@ class PreviewScreen(Screen):
         self._pdf = None
 
     # ---- renderers -----------------------------------------------------
-    def _fit_image(self, img, holder):
-        self.update_idletasks()
-        box_w = max(120, holder.winfo_width() - int(24 * T.SCALE))
-        box_h = max(80, holder.winfo_height() - int(24 * T.SCALE))
-        shown = img.copy()
-        if shown.mode not in ("RGB", "RGBA"):
-            shown = shown.convert("RGBA")
-        shown.thumbnail((box_w, box_h), Image.Resampling.BILINEAR)
-        logical = (max(1, round(shown.width / T.SCALE)), max(1, round(shown.height / T.SCALE)))
-        photo = ctk.CTkImage(light_image=shown, dark_image=shown, size=logical)
-        label = ctk.CTkLabel(holder, image=photo, text="")
-        label.image = photo
-        label.place(relx=0.5, rely=0.5, anchor="center")
-        self.app.repaint_soon()
+    def _scroll_canvas(self, parent):
+        """A canvas with scrollbars that fills `parent`."""
+        parent.grid_rowconfigure(0, weight=1)
+        parent.grid_columnconfigure(0, weight=1)
+        canvas = tk.Canvas(parent, background=T.BG, highlightthickness=0)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        y_scroll = ctk.CTkScrollbar(parent, orientation="vertical", command=canvas.yview)
+        y_scroll.grid(row=0, column=1, sticky="ns")
+        x_scroll = ctk.CTkScrollbar(parent, orientation="horizontal", command=canvas.xview)
+        x_scroll.grid(row=1, column=0, sticky="ew")
+        canvas.configure(xscrollcommand=x_scroll.set, yscrollcommand=y_scroll.set)
+        return canvas
+
+    @staticmethod
+    def _show_on_canvas(canvas, photo):
+        """Show a picture centered when it fits, scrollable when it does not."""
+        width, height = photo.width(), photo.height()
+        canvas_w, canvas_h = max(1, canvas.winfo_width()), max(1, canvas.winfo_height())
+        canvas.delete("all")
+        canvas.create_image(max(0, (canvas_w - width) // 2), max(0, (canvas_h - height) // 2),
+                            anchor="nw", image=photo)
+        canvas.configure(scrollregion=(0, 0, max(canvas_w, width), max(canvas_h, height)))
 
     def _render_image(self, size):
         src = Image.open(self.path)
@@ -253,38 +232,11 @@ class PreviewScreen(Screen):
         viewer = ctk.CTkFrame(self.body, fg_color=T.BG)
         viewer.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
-        viewer.grid_rowconfigure(0, weight=1)
-        viewer.grid_columnconfigure(0, weight=1)
-
-        self._image_canvas = tk.Canvas(
-            viewer,
-            background=T.BG,
-            highlightthickness=0
-        )
-        self._image_canvas.grid(row=0, column=0, sticky="nsew")
-
-        y_scroll = ctk.CTkScrollbar(
-            viewer, orientation="vertical",
-            command=self._image_canvas.yview
-        )
-        y_scroll.grid(row=0, column=1, sticky="ns")
-
-        x_scroll = ctk.CTkScrollbar(
-            viewer, orientation="horizontal",
-            command=self._image_canvas.xview
-        )
-        x_scroll.grid(row=1, column=0, sticky="ew")
-
-        self._image_canvas.configure(
-            xscrollcommand=x_scroll.set,
-            yscrollcommand=y_scroll.set
-        )
-
+        self._image_canvas = self._scroll_canvas(viewer)
         self._image_canvas.bind(
             "<Configure>", self._on_image_canvas_resize
         )
 
-    
     def _render_pdf(self, size, doc=None, label="PDF document"):
         import pymupdf
 
@@ -307,34 +259,7 @@ class PreviewScreen(Screen):
         self.page_holder.grid(
             row=0, column=0, sticky="nsew", padx=8, pady=8
         )
-        self.page_holder.grid_rowconfigure(0, weight=1)
-        self.page_holder.grid_columnconfigure(0, weight=1)
-
-        self._pdf_canvas = tk.Canvas(
-            self.page_holder,
-            background=T.BG,
-            highlightthickness=0
-        )
-        self._pdf_canvas.grid(row=0, column=0, sticky="nsew")
-
-        y_scroll = ctk.CTkScrollbar(
-            self.page_holder,
-            orientation="vertical",
-            command=self._pdf_canvas.yview
-        )
-        y_scroll.grid(row=0, column=1, sticky="ns")
-
-        x_scroll = ctk.CTkScrollbar(
-            self.page_holder,
-            orientation="horizontal",
-            command=self._pdf_canvas.xview
-        )
-        x_scroll.grid(row=1, column=0, sticky="ew")
-
-        self._pdf_canvas.configure(
-            xscrollcommand=x_scroll.set,
-            yscrollcommand=y_scroll.set
-        )
+        self._pdf_canvas = self._scroll_canvas(self.page_holder)
 
         nav = ctk.CTkFrame(self.body, fg_color="transparent")
         nav.grid(row=0, column=1, sticky="ns", padx=(0, 24))
@@ -391,18 +316,15 @@ class PreviewScreen(Screen):
 
         self.after_idle(self._fit_pdf_page)
 
-
     def _turn(self, delta):
         self._page = min(max(self._page + delta, 0), self._pages - 1)
         self._show_page()
 
-    
     def _zoom_pdf(self, factor):
         self._pdf_zoom = max(
             0.25, min(4.0, self._pdf_zoom * factor)
         )
         self._show_page()
-
 
     def _fit_pdf_page(self):
         if self._pdf is None or not hasattr(self, "_pdf_canvas"):
@@ -424,15 +346,13 @@ class PreviewScreen(Screen):
         self._pdf_zoom = max(0.25, min(4.0, self._pdf_zoom))
         self._show_page()
 
-
     def _on_pdf_canvas_resize(self, _event):
         # Keep the current zoom when the preview area changes size.
         if self._pdf is not None:
             self._show_page()
 
-
     def _show_page(self):
-        
+
         if self._pdf is None:
             return
 
@@ -453,35 +373,7 @@ class PreviewScreen(Screen):
 
         self._pdf_photo = ImageTk.PhotoImage(img)
 
-        canvas = self._pdf_canvas
-
-        # Clear the previous page image without deleting the canvas
-        # or its scrollbars.
-        canvas.delete("pdf_page")
-
-        canvas_w = max(1, canvas.winfo_width())
-        canvas_h = max(1, canvas.winfo_height())
-
-        # Center the page if it fits; otherwise allow scrolling.
-        x = max(0, (canvas_w - img.width) // 2)
-        y = max(0, (canvas_h - img.height) // 2)
-
-        canvas.create_image(
-            x,
-            y,
-            anchor="nw",
-            image=self._pdf_photo,
-            tags="pdf_page"
-        )
-
-        canvas.configure(
-            scrollregion=(
-                0,
-                0,
-                max(canvas_w, img.width),
-                max(canvas_h, img.height)
-            )
-        )
+        self._show_on_canvas(self._pdf_canvas, self._pdf_photo)
 
         self.page_label.configure(
             text=f"Page {self._page + 1} of {self._pages}"
@@ -581,7 +473,8 @@ class PreviewScreen(Screen):
             text = "\n\n".join(p.text for p in docx.Document(self.path).paragraphs if p.text.strip())
             label = "Word document"
         else:
-            text = self.path.read_text(encoding="utf-8", errors="ignore")
+            from caecus.processors.document import read_text_file
+            text = read_text_file(self.path)
             label = "Text file"
         shown = text[:MAX_TEXT_CHARS]
         self.meta_label.configure(text=f"{label}  |  {len(text)} characters  |  {size}")
@@ -595,7 +488,6 @@ class PreviewScreen(Screen):
                               f"The full file is converted. ]")
         box.configure(state="disabled")
 
-    # ---- actions -------------------------------------------------------
     # ---- audio / video -------------------------------------------------
     def _close_media(self):
         if self._poll_id is not None:
@@ -641,6 +533,15 @@ class PreviewScreen(Screen):
         self.wave.pack(pady=8)
         controls = ctk.CTkFrame(self.body, fg_color=T.CARD, corner_radius=6)
         controls.pack(fill="x", padx=18, pady=(4, 6))
+        self._player_controls(controls, duration)
+        ctk.CTkLabel(self.body, text="Play to check the recording, then convert when you're ready.",
+                     font=T.font(12), text_color=T.MUTED).pack(pady=(2, 0))
+        self._was_playing, self._shown_step = False, None
+        self._poll_id = self.after(100, self._poll_audio)
+        self.app.repaint_soon()
+
+    def _player_controls(self, controls, duration):
+        """Play button, clock and slider, shared by the audio and video previews."""
         controls.grid_columnconfigure(2, weight=1)
         self.play_btn = secondary_button(controls, "Play", self._toggle_play, width=100)
         self.play_btn.grid(row=0, column=0, padx=(10, 10), pady=8)
@@ -655,11 +556,6 @@ class PreviewScreen(Screen):
         self.slider.bind("<ButtonRelease-1>", self._on_slide_release, add="+")
         ctk.CTkLabel(controls, text=fmt_time(duration), font=T.font(12), text_color=T.MUTED).grid(
             row=0, column=3, padx=(0, 12))
-        ctk.CTkLabel(self.body, text="Play to check the recording, then convert when you're ready.",
-                     font=T.font(12), text_color=T.MUTED).pack(pady=(2, 0))
-        self._was_playing, self._shown_step = False, None
-        self._poll_id = self.after(100, self._poll_audio)
-        self.app.repaint_soon()
 
     def _toggle_play(self):
         if self._player is None:
@@ -745,20 +641,7 @@ class PreviewScreen(Screen):
                          font=T.font(12), text_color=T.MUTED).pack(padx=12, pady=10)
             return
 
-        controls.grid_columnconfigure(2, weight=1)
-        self.play_btn = secondary_button(controls, "Play", self._toggle_play, width=100)
-        self.play_btn.grid(row=0, column=0, padx=(10, 10), pady=8)
-        self.elapsed = ctk.CTkLabel(controls, text="00:00", font=T.font(12), text_color=T.MUTED)
-        self.elapsed.grid(row=0, column=1)
-        self.slider = ctk.CTkSlider(controls, from_=0, to=max(duration, 0.1), fg_color=T.MARKER_OFF,
-                                    progress_color=T.PRIMARY, button_color=T.PRIMARY,
-                                    button_hover_color=T.PRIMARY_HOVER)
-        self.slider.set(0)
-        self.slider.grid(row=0, column=2, sticky="ew", padx=10)
-        self.slider.bind("<ButtonPress-1>", lambda _e: setattr(self, "_dragging", True), add="+")
-        self.slider.bind("<ButtonRelease-1>", self._on_slide_release, add="+")
-        ctk.CTkLabel(controls, text=fmt_time(duration), font=T.font(12), text_color=T.MUTED).grid(
-            row=0, column=3, padx=(0, 8))
+        self._player_controls(controls, duration)
         self.audio_state = ctk.CTkLabel(controls, text="Paused", font=T.font(12), text_color=T.MUTED)
         self.audio_state.grid(row=0, column=4, padx=(0, 12))
         self._was_playing, self._shown_step = False, None
@@ -861,6 +744,7 @@ class PreviewScreen(Screen):
         else:
             self.app.status.set("Loading speech engine...", "warn")
 
+    # ---- actions -------------------------------------------------------
     def _reset_buttons(self):
         self.change_btn.configure(state="normal")
         self.convert_btn.configure(text="Convert to text", command=self._convert,

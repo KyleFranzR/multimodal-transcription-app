@@ -208,7 +208,7 @@ class AttachScreen(Screen):
         if self.app.transcriber.state() == "ready":
             self.app.status.set("Listening...  Press Stop when you are done", "warn")
         else:
-            self.app.status.set(f"Recording...  Words appear once the speech engine has loaded", "warn")
+            self.app.status.set("Recording...  Words appear once the speech engine has loaded", "warn")
         self._rec_after = self.after(200, self._tick)
 
     def _cancel_timer(self):
@@ -251,12 +251,12 @@ class AttachScreen(Screen):
         self._cancel_timer()
         if rec is None:
             return
-        path, problem = None, ""
+        captured, problem = False, ""
         try:
-            path = rec.stop()
+            captured = rec.stop()
         except Exception as exc:
-            problem = f"Could not save the recording: {exc}"[:150]
-        if not problem and (path is None or rec.elapsed() < 0.5):
+            problem = f"Could not finish the recording: {exc}"[:150]
+        if not problem and (not captured or rec.elapsed() < 0.5):
             problem = "Recording was too short, please try again"
         if problem:
             self._dictation.cancel()

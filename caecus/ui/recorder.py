@@ -5,7 +5,6 @@ import shutil
 import subprocess
 import tempfile
 import time
-import wave
 from pathlib import Path
 
 import numpy as np
@@ -19,15 +18,10 @@ MAX_GAIN = 30.0
 SETTINGS = Path.home() / ".caecus_settings.json"
 _HIDDEN = ("sound mapper", "primary sound", "stereo mix", "midi")
 
-_PIPEWIRE_SOURCES = {}
-
 
 def _get_pipewire_sources():
     """Return available PipeWire input sources as display-name to node-name mappings."""
-    global _PIPEWIRE_SOURCES
-
     if not shutil.which("pw-dump"):
-        _PIPEWIRE_SOURCES = {}
         return {}
 
     try:
@@ -40,7 +34,6 @@ def _get_pipewire_sources():
         )
         objects = json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
-        _PIPEWIRE_SOURCES = {}
         return {}
 
     sources = {}
@@ -80,7 +73,6 @@ def _get_pipewire_sources():
 
         sources[label] = node_name
 
-    _PIPEWIRE_SOURCES = sources
     return sources
 
 
@@ -191,35 +183,6 @@ def _pick_sounddevice():
             return index
 
     return matches[0][0]
-
-
-def _save_recording(data):
-    """Apply recording gain and save mono 16-bit PCM audio as a WAV file."""
-    data = np.asarray(data, dtype=np.float32)
-
-    if data.size == 0:
-        return None
-
-    level = float(np.percentile(np.abs(data), 99.5))
-
-    if level > 50:
-        gain = min(MAX_GAIN, TARGET_PEAK / level)
-        data = np.clip(data * gain, -32768, 32767)
-
-    data = data.astype(np.int16)
-
-    folder = Path(tempfile.gettempdir()) / "caecus"
-    folder.mkdir(exist_ok=True)
-
-    path = folder / f"Recording {time.strftime('%b %d  %I.%M.%S %p')}.wav"
-
-    with wave.open(str(path), "wb") as wav:
-        wav.setnchannels(1)
-        wav.setsampwidth(2)
-        wav.setframerate(RATE)
-        wav.writeframes(data.tobytes())
-
-    return path
 
 
 class Recorder:
@@ -365,7 +328,7 @@ class Recorder:
         return self._last
 
     def stop(self):
-        """Stop recording and return the saved WAV file path."""
+        """Stop recording. Returns True if any audio was captured (see last_audio)."""
         self._final = time.monotonic() - self._start
 
         if self._process is not None:
@@ -380,17 +343,13 @@ class Recorder:
             finally:
                 stream.close()
 
-            if not self._chunks:
-                return None
+            if self._chunks:
+                self._last = np.concatenate(self._chunks).reshape(-1)
 
-            data = np.concatenate(self._chunks).reshape(-1)
-            self._last = data
-            return _save_recording(data)
-
-        return None
+        return self._last.size > 0
 
     def _stop_pipewire(self):
-        """Stop PipeWire recording and convert the raw audio to WAV."""
+        """Stop PipeWire recording and read back the raw audio."""
         process = self._process
         self._process = None
 
@@ -409,7 +368,7 @@ class Recorder:
 
         try:
             if self._raw_path is None or not self._raw_path.exists():
-                return None
+                return False
 
             data = np.fromfile(self._raw_path, dtype=np.int16)
 
@@ -419,10 +378,10 @@ class Recorder:
                 )
                 if error.strip():
                     raise RuntimeError(error.strip())
-                return None
+                return False
 
             self._last = data
-            return _save_recording(data)
+            return True
         finally:
             if self._raw_path is not None:
                 self._raw_path.unlink(missing_ok=True)
@@ -462,13 +421,14 @@ class Recorder:
 
 
 def cleanup_old(max_age_hours=24):
-    """Delete old recordings from the application temporary folders."""
+    """Delete recordings left in the temporary folder by a crash or by older versions of the app."""
     cutoff = time.time() - max_age_hours * 3600
     temp = Path(tempfile.gettempdir())
 
     paths = [
         *(temp / "caecus").glob("*.wav"),
         *temp.glob("caecus-recording-*.wav"),
+        *temp.glob("caecus-*.raw"),
     ]
 
     for path in paths:

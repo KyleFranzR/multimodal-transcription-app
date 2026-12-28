@@ -1,12 +1,5 @@
 """Bridge between the UI and the processors (contract: process(path, progress_callback, is_cancelled) -> str)."""
-import sys
 import threading
-from pathlib import Path
-
-# The processors still do `import config`; make that resolvable without touching them.
-_PKG_DIR = str(Path(__file__).resolve().parents[1])
-if _PKG_DIR not in sys.path:
-    sys.path.insert(0, _PKG_DIR)
 
 
 class Transcriber:
@@ -14,7 +7,7 @@ class Transcriber:
 
     def __init__(self):
         self._processors = {}  # document / image processors
-        self._speech = {}  # "audio": AudioProcessor, "video": VideoProcessor
+        self._speech = None  # AudioProcessor, for audio and video files
         self._state = "idle"  # idle | loading | ready | error
         self._error = ""
         self._thread = None
@@ -40,12 +33,7 @@ class Transcriber:
         try:
             from caecus.services.engine import ASRService
             from caecus.processors.audio import AudioProcessor
-            from caecus.processors.video import VideoProcessor
-            asr = ASRService()
-            self._speech = {
-                "audio": AudioProcessor(asr_service=asr),
-                "video": VideoProcessor(asr_service=asr),
-            }
+            self._speech = AudioProcessor(ASRService())
             self._state = "ready"
         except Exception as exc:
             self._error = str(exc)
@@ -59,7 +47,7 @@ class Transcriber:
         if kind in ("audio", "video"):
             if self._state != "ready":
                 raise RuntimeError("The speech engine is not ready")
-            return self._speech[kind]
+            return self._speech
         if kind not in self._processors:
             if kind == "document":
                 from caecus.processors.document import DocumentProcessor

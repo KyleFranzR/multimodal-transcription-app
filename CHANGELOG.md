@@ -2,46 +2,73 @@
 
 ## Unreleased
 
-### Added
-* Grade 2 (contracted) braille through liblouis: Unified English Braille and Filipino.
-* **Auto / English / Filipino** choice on the Braille screen. Auto picks a language per paragraph by counting common words.
-* `main.py` launcher in the project root.
-* Empty `caecus/models/main/` folder for the speech model.
-* Filipino and English sentence rules: "?" for questions found by pattern (do/have/will/when/what's..., tag questions, Filipino question words and *ba*/*bang*), "!" for short exclamations, commas before *pero*, *but* and similar words and after openers like "Yes,", and capital letters for names, places, months and days (`proper_nouns.txt`).
-* Optional English punctuation and casing model (commas, question marks, names), off by default. See the README.
+**Upgrading:** run `pip install -e .` again, because the dependencies changed. Not yet tested on a Raspberry Pi 5.
 
-* Two-pass recognition: each finished sentence is re-decoded by the non-streaming model in `caecus/models/main/second_pass/`, for live dictation, audio and video. Falls back to streaming only if the folder is missing.
-* The model's `recommended_settings.json` is read automatically (streaming blank penalty 0.5, tail padding 0.66 s, second-pass blank penalty 0.0).
+### Added
+
+**Speech recognition**
+* Two-pass recognition for live dictation, audio and video: each finished sentence is re-decoded by the non-streaming model in `caecus/models/main/second_pass/`. Without that folder, only the streaming model is used.
+* Sentence rules for Filipino and English:
+  * "?" for questions found by pattern (do/have/will/when/what's..., tag questions, Filipino question words and *ba*/*bang*).
+  * "!" for short exclamations.
+  * Commas before *pero*, *but* and similar words, and after openers like "Yes,".
+  * Capital letters for names, places, months and days (`proper_nouns.txt`).
+* Optional English punctuation and casing model, off by default (see the README).
+* Settings in `caecus/services/asr_settings.py`, which the model's `recommended_settings.json` and your own `asr.json` can override.
+* `python -m caecus.services.engine <file>` prints a transcription and how long it took.
+
+**Braille**
+* Grade 2 (contracted) braille through liblouis: Unified English Braille and Filipino. Filipino needs liblouis 3.28 or newer; Raspberry Pi OS Bookworm packages 3.24 (see the README).
+* **Auto / English / Filipino** choice on the Braille screen. Auto picks a language per paragraph by counting common words.
+
+**App**
+* `main.py` launcher in the project root.
 
 ### Changed
-* Speech recognition uses 4 threads (was 2), to use all cores of the Raspberry Pi 5.
-* Speech is split into sentences at pauses. Each sentence gets a capital letter and an ending mark (and English "i" becomes "I"), for live dictation and for audio and video files.
-* Speech recognition uses greedy search (`greedy_search`; beam search gave no real gain for the model) and waits 0.66 s of silence at the end so the last word is not cut off.
-* Recognizer, endpoint and punctuation settings are in `caecus/services/asr_settings.py` and can be overridden per model with an `asr.json` next to the model files.
-* Files are transcribed in 1 second steps (was 10), so progress and Cancel respond faster.
-* The microphone uses a larger buffer to avoid dropped audio on slow devices.
+
+**Speech recognition**
+* The app uses one speech model, loaded from `caecus/models/main/`.
+* Speech is split into sentences at pauses. Each sentence gets a capital letter and an ending mark, and English "i" becomes "I".
+* The streaming pass uses greedy search, because beam search gave no real gain with this model.
+
+**Speed and memory**
+* The two recognition passes run side by side with 2 threads each, to use the 4 cores of the Raspberry Pi 5. Live dictation no longer waits at the end of each sentence, and files finish sooner.
+* The speech models load once, in the background and at the same time.
+* A spoken recording is transcribed once instead of twice.
+* Audio and video files are decoded by FFmpeg while they are transcribed, in 1 second steps (was 10). Long files need little memory, and progress and Cancel respond faster.
+* Previews use less CPU: paused previews no longer redraw constantly, and video frames are resized on a single thread.
+* Very large photos can no longer be zoomed until memory runs out.
+
+**Documents**
+* PDF text is read with PyMuPDF, which the preview already used.
+* Scanned PDF pages are read as whole pages, at up to 2400 px (was 1200 px). Small print reads far better, but it takes longer.
+
+**App**
 * Speaking and typing share one box on the Import screen. Words appear as you speak, and a recording no longer opens the Preview screen.
-* The `caecus` command now starts the new GUI.
-* The speech model is loaded from `caecus/models/main/`.
+* The microphone uses a larger buffer, to avoid dropped audio on slow devices.
 * Braille line and page counts use the same wrapping as the embosser output.
-* Scanned PDF pages are shrunk to at most 2400 px before OCR (was 1200 px), which reads small print far better but takes longer.
-* Less work on the Raspberry Pi: the speech model loads once in the background, a spoken recording is transcribed once instead of twice, paused previews no longer redraw constantly, video preview resizes on a single thread, and very large photos can no longer be zoomed until memory runs out.
+* The `caecus` command starts the new GUI.
 
 ### Fixed
+
+**Speech recognition**
 * Perfectly silent gaps in audio and video files could add words that were not said ("and then"). Inaudible noise (`dither`) is now added before recognition.
-* `capture_latency` in the model's `asr.json` was ignored by the recorder.
-* Live dictation boosted the end of a recording differently from the rest, which could change how the last seconds were heard.
+* The end of the last word was cut off in audio and video transcripts.
 * Pauses were never used as sentence ends, so a long recording was one unbroken stream.
-* Audio and video transcripts no longer lose the end of the last word.
-* The audio file picker now lists `.wav` files.
-* Scanned PDFs are read even when Tesseract is not on the PATH, and a missing Tesseract is now reported.
+* Live dictation boosted the end of a recording differently from the rest, which could change how the last seconds were heard.
+* The recorder ignored `capture_latency` in the model's `asr.json`.
+
+**Files**
+* Text in Word tables was shown in the preview but missing from the converted text.
+* Text files saved as Windows-1252 lost accented letters ("café" became "caf"), and UTF-16 files were unreadable.
+* Password-protected PDFs now give a clear message.
+* Scanned PDFs are read even when Tesseract is not on the PATH, and a missing Tesseract is reported.
+* The audio file picker lists `.wav` files.
 * Saving as `.brf` writes ASCII braille instead of Unicode characters.
 
 ### Removed
-* The old GUI (`caecus/gui/`, `caecus/main.py`) with its recorder and storage helpers.
-* Committed build output (`build/`, `caecus.egg-info/`).
-* The unused `ffpyplayer` dependency.
 
-### Setup notes
-* Braille output needs liblouis (see the README). Filipino needs version 3.28 or newer, and Raspberry Pi OS Bookworm packages 3.24.
-* Not yet tested on a Raspberry Pi 5.
+* The old GUI (`caecus/gui/`, `caecus/main.py`) with its recorder and storage helpers.
+* The librosa, moviepy, soundfile, pypdf and ffpyplayer dependencies.
+* The WAV copy of each spoken recording in the temporary folder; nothing used it.
+* Committed build output (`build/`, `caecus.egg-info/`).

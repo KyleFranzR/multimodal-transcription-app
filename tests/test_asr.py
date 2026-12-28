@@ -3,8 +3,8 @@ import json
 
 import numpy as np
 import pytest
-import soundfile as sf
 
+from caecus.processors.audio import AudioProcessor, probe, read_audio
 from caecus.services import asr_settings
 
 SAMPLE = "storage/samples/speech.wav"
@@ -33,8 +33,7 @@ def asr():
 def test_silence_adds_no_words(asr, two_pass):
     if two_pass and asr.second_pass is None:
         pytest.skip("second pass not installed")
-    speech, rate = sf.read(SAMPLE, dtype="float32")
-    assert rate == 16000
+    speech, rate = np.concatenate(list(read_audio(SAMPLE))), 16000
 
     def transcribe(samples):
         session = asr.new_session()
@@ -46,3 +45,36 @@ def test_silence_adds_no_words(asr, two_pass):
     expected = transcribe(speech)
     assert expected
     assert transcribe(np.concatenate([speech, np.zeros(3 * rate, dtype=np.float32)])) == expected
+
+
+def test_sentences_stay_in_order(asr):
+    speech = np.concatenate(list(read_audio(SAMPLE)))
+    pause = np.zeros(32000, dtype=np.float32)
+    session = asr.new_session()
+    session.feed(speech)
+    single = session.finish()
+    session = asr.new_session()
+    session.feed(np.concatenate([speech, pause, speech[:len(speech) // 2], pause, speech]))
+    text = session.finish()
+    assert text.startswith(single) and text.endswith(single) and text.count(".") == 3
+
+
+@pytest.mark.parametrize("name", ["speech.mp3", "speech.ogg", "video.mp4", "video.mov"])
+def test_formats(asr, name):
+    progress = []
+    text = AudioProcessor(asr).process(f"storage/samples/{name}", progress.append)
+    assert "yellow lamps" in text and progress[-1] == pytest.approx(1.0, abs=0.05)
+
+
+def test_cancel_stops_early(asr):
+    progress = []
+    assert AudioProcessor(asr).process(SAMPLE, progress.append, lambda: len(progress) >= 2) == ""
+    assert len(progress) == 2
+
+
+def test_files_without_sound(tmp_path):
+    assert probe("storage/samples/silent.mp4")[0] is False
+    broken = tmp_path / "broken.mp3"
+    broken.write_bytes(b"not audio")
+    with pytest.raises(RuntimeError):
+        probe(broken)

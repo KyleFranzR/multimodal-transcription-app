@@ -1,8 +1,9 @@
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-import soundfile as sf
 import sherpa_onnx
 
 from caecus.services import asr_settings
@@ -12,9 +13,10 @@ from caecus.services.text_format import TextFormatter, load_punctuation_model
 class StreamSession:
     """One transcription. Feed audio as it arrives; each pause finalises a punctuated sentence."""
 
-    def __init__(self, recognizer, settings, formatter, sample_rate=16000, second_pass=None):
+    def __init__(self, recognizer, settings, formatter, sample_rate=16000, second_pass=None, worker=None):
         self._recognizer = recognizer
         self._second = second_pass  # OfflineRecognizer or None
+        self._worker = worker  # one-thread executor the second pass runs on
         self._segment = []  # audio since the last endpoint, for the second pass
         self._stream = recognizer.create_stream()
         self._rate = sample_rate
@@ -24,7 +26,7 @@ class StreamSession:
         self._dither = float(settings["dither"])
         self._rng = np.random.default_rng(0)  # fixed seed: the same file always gives the same text
         self._format = formatter
-        self._sentences = []
+        self._sentences = []  # finished sentences: text, or (streaming text, Future of the second pass)
         self._partial = ""
 
     def _add_dither(self, samples):
@@ -38,18 +40,24 @@ class StreamSession:
         result = self._recognizer.get_result(self._stream)
         return (result.text if hasattr(result, "text") else str(result)).strip()
 
-    def _refine(self, text):
-        """Second pass: re-decode the finished segment with the non-streaming model."""
-        if self._second is None or not self._segment:
-            return text
-        audio = np.concatenate(self._segment)
-        self._segment = []
+    def _refine(self, text, audio):
+        """Second pass (worker thread): re-decode the finished segment with the non-streaming model."""
         stream = self._second.create_stream()
-        stream.accept_waveform(self._rate, audio)
+        stream.accept_waveform(self._rate, np.concatenate(audio))
         self._second.decode_stream(stream)
         result = stream.result
         better = (result.text if hasattr(result, "text") else str(result)).strip()
-        return better or text  # keep the streaming text if the second pass heard nothing
+        return self._format.sentence(better or text)  # keep the streaming text if it heard nothing
+
+    def _end_sentence(self, text):
+        """Finalise a sentence. The second pass runs in the background, so listening never waits for it."""
+        audio, self._segment, self._partial = self._segment, [], ""
+        if not text:
+            return
+        if self._second is None:
+            self._sentences.append(self._format.sentence(text))
+        else:
+            self._sentences.append((self._format.partial(text), self._worker.submit(self._refine, text, audio)))
 
     def _decode(self):
         recognizer, stream = self._recognizer, self._stream
@@ -57,11 +65,8 @@ class StreamSession:
             recognizer.decode_stream(stream)
         self._partial = self._raw()
         if self._endpoints and recognizer.is_endpoint(stream):
-            if self._partial:
-                self._sentences.append(self._format.sentence(self._refine(self._partial)))
-            self._segment = []
+            self._end_sentence(self._partial)
             recognizer.reset(stream)
-            self._partial = ""
 
     def feed(self, samples, is_cancelled=None):
         """samples: float32 mono in [-1, 1]. Fed in small pieces so endpoints are noticed promptly."""
@@ -81,17 +86,22 @@ class StreamSession:
         recognizer, stream = self._recognizer, self._stream
         while recognizer.is_ready(stream):
             recognizer.decode_stream(stream)
-        last = self._raw()
-        if last:
-            self._sentences.append(self._format.sentence(self._refine(last)))
-        self._segment = []
-        self._partial = ""
+        self._end_sentence(self._raw())
+        self._sentences = [s if isinstance(s, str) else s[1].result() for s in self._sentences]
         return self.text
 
     @property
     def text(self):
         """Finished sentences, plus the sentence being spoken (without an ending mark yet)."""
-        parts = list(self._sentences)
+        parts = []
+        for index, sentence in enumerate(self._sentences):
+            if not isinstance(sentence, str):
+                streaming_text, job = sentence
+                if job.done():
+                    sentence = self._sentences[index] = job.result()
+                else:
+                    sentence = streaming_text
+            parts.append(sentence)
         if self._partial:
             parts.append(self._format.partial(self._partial))
         return " ".join(parts)
@@ -149,7 +159,8 @@ class ASRService:
         self.formatter = TextFormatter(
             cfg["punctuation"], load_punctuation_model(cfg["punctuation"], self.package_root / "models"),
             model_dir=self.model_dir)
-        self.second_pass = self._load_second_pass(cfg["second_pass"])
+        self._worker = ThreadPoolExecutor(1, thread_name_prefix="second-pass")
+        second_pass = self._worker.submit(self._load_second_pass, cfg["second_pass"])  # load both models at once
         self.recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
             encoder=str(encoder_path),
             decoder=str(decoder_path),
@@ -168,6 +179,7 @@ class ASRService:
             rule3_min_utterance_length=cfg["rule3_min_utterance_length"],
             **extras,
         )
+        self.second_pass = second_pass.result()
 
     def _load_second_pass(self, sp):
         """The non-streaming recognizer for the second pass, or None when off or not installed."""
@@ -208,42 +220,18 @@ class ASRService:
         )
 
     def new_session(self) -> StreamSession:
-        return StreamSession(self.recognizer, self.settings, self.formatter, second_pass=self.second_pass)
-
-    def transcribe_file(self, audio_path: str) -> str:
-        """Transcribe a WAV file."""
-        audio_file = Path(audio_path)
-
-        if not audio_file.is_file():
-            raise FileNotFoundError(f"Audio file not found: {audio_path}")
-
-        samples, sample_rate = sf.read(str(audio_file), dtype="float32")
-
-        if samples.ndim > 1:
-            samples = samples.mean(axis=1)
-
-        if sample_rate != 16000:
-            raise ValueError(
-                f"Expected 16000 Hz audio, received {sample_rate} Hz"
-            )
-
-        session = self.new_session()
-        session.feed(samples)
-        return session.finish()
+        return StreamSession(self.recognizer, self.settings, self.formatter,
+                             second_pass=self.second_pass, worker=self._worker)
 
 
-if __name__ == "__main__":
-    print("Initializing ASR Engine...")
-    try:
-        model_name = "main" if len(sys.argv) < 2 else sys.argv[1]
-        asr = ASRService(model_dir_name=model_name)
-        print(f"ASR Engine loaded successfully: {model_name}")
+if __name__ == "__main__":  # python -m caecus.services.engine <audio or video file>: text and speed
+    from caecus.processors.audio import AudioProcessor, probe
 
-        if len(sys.argv) > 2:
-            test_wav = sys.argv[2]
-            print(f"\nTranscribing: {test_wav}")
-            print(asr.transcribe_file(test_wav))
-
-    except Exception as exc:
-        print(f"\nInitialization failed: {exc}")
-        raise
+    started = time.perf_counter()
+    service = ASRService()
+    print(f"Loaded in {time.perf_counter() - started:.1f} s")
+    for path in sys.argv[1:]:
+        started = time.perf_counter()
+        print(AudioProcessor(service).process(path))
+        took, (_, length) = time.perf_counter() - started, probe(path)
+        print(f"{path}: {took:.1f} s for {length or 0:.1f} s of audio")

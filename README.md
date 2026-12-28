@@ -98,9 +98,15 @@ All recognizer settings (threads, decoding method, endpoint silence, hotwords, l
 
 Settings are layered: defaults, then the model's `recommended_settings.json`, then `asr.json`.
 
-**Two-pass recognition:** the streaming model shows words live. At each pause the finished sentence is re-decoded by the non-streaming model in `second_pass/`, which sees the whole sentence and is more accurate, and replaces the live text. If the folder is missing, only the streaming pass runs. Turn it off with `"second_pass": { "enabled": false }`; it is the same for live dictation, audio and video files.
+**Two-pass recognition:** the streaming model shows words live. At each pause the finished sentence is re-decoded by the non-streaming model in `second_pass/`, which sees the whole sentence and is more accurate, and replaces the live text a moment later. This happens in the background, side by side with listening. If the folder is missing, only the streaming pass runs. Turn it off with `"second_pass": { "enabled": false }`; it is the same for live dictation, audio and video files.
 
-When the model is replaced, only this file needs to change.
+**Threads:** each pass uses 2 threads (`num_threads`, and `num_threads` inside `second_pass`), so together they fill the 4 cores of the Raspberry Pi 5. More threads can be slower. To compare settings on your device, change them in `asr.json` and time a recording:
+
+```bash
+python -m caecus.services.engine storage/samples/speech.wav
+```
+
+When the model is replaced, only `asr.json` needs to change.
 
 By default each sentence gets a capital letter and an ending mark, in English and Filipino. Questions are recognised by pattern ("do you...", "what time...", "when did...", "isn't it", Filipino question words and the particles *ba*/*bang*), short exclamations (*wow*, *naku*) get "!", a comma goes before *pero, ngunit, but, however* and after openers such as "Yes," or "Sa totoo lang,", and names and places from `caecus/services/proper_nouns.txt` are capitalised. Every word list is under `"punctuation"` in `asr.json`. The rules read only the text, so a question said in a flat statement form ("you like it?") cannot be told from a statement. For English commas, question marks and names, download the [online punctuation model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/punctuation-models) (`sherpa-onnx-online-punct-en-2024-08-06`), put `model.int8.onnx` and `bpe.vocab` in `caecus/models/punct/`, and set `"punctuation": { "model_dir": "punct" }`. It is English only, so sentences with common Filipino words keep using the simple rules.
 
@@ -154,7 +160,7 @@ On the Braille screen, **Auto** picks English or Filipino for each paragraph; ch
    *Raspberry Pi:*
 ```bash
    sudo apt update
-   sudo apt install ffmpeg tesseract-ocr libportaudio2 libsndfile1 python3-tk fonts-dejavu
+   sudo apt install ffmpeg tesseract-ocr libportaudio2 python3-tk fonts-dejavu
 ```
 
    *Windows:*
@@ -163,7 +169,7 @@ On the Braille screen, **Auto** picks English or Filipino for each paragraph; ch
    winget install UB-Mannheim.TesseractOCR
 ```
 
-   These are needed for audio/video preview (FFmpeg), reading text from images (Tesseract),
+   These are needed for audio and video files (FFmpeg), reading text from images (Tesseract),
    microphone recording (`libportaudio2`) and the braille characters (`fonts-dejavu`).
    On Windows, close and reopen the terminal afterwards.
 
@@ -199,8 +205,8 @@ To test in a window instead of fullscreen, set `CAECUS_GEOMETRY`, for example `C
 | Feature | Status |
 |---|---|
 | Live microphone transcription | Yes |
-| Image, document and audio files | Yes |
-| Video files | Yes (still-frame preview, playback planned) |
+| Image, document (including Word tables) and audio files | Yes |
+| Video files | Yes |
 | Preview before converting | Full-screen step |
 | Copy and save the text | Yes |
 | Typed text input | Yes |
@@ -214,8 +220,8 @@ Audio preview plays through `ffplay` (`sudo apt install ffmpeg` on Raspberry Pi 
 
 Settings such as audio sample rates (`16000 Hz`), chunk sizing, and binary pathing logic are centralized in `caecus/config.py`.
 
-* **Windows:** Dynamically checks `caecus/bin/Tesseract-OCR/tesseract.exe` or system installations (`C:\Program Files\Tesseract-OCR\tesseract.exe`).
-* **Linux / Raspberry Pi OS:** Uses system paths (`/usr/bin/tesseract`) or project-local binaries inside `caecus/bin/`.
+* **Windows:** Dynamically checks `caecus/bin/Tesseract-OCR/tesseract.exe` or system installations (`C:\Program Files\Tesseract-OCR\tesseract.exe`), then `PATH`.
+* **Linux / Raspberry Pi OS:** Uses a project-local binary inside `caecus/bin/`, or the installed `tesseract` command.
 
 ---
 

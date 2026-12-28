@@ -3,7 +3,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 import pytesseract
 
-import config
+from caecus import config
 
 # Cap OpenMP threads on Raspberry Pi 5 to keep 2 cores open for the GUI
 os.environ["OMP_THREAD_LIMIT"] = "2"
@@ -11,9 +11,9 @@ os.environ["OMP_THREAD_LIMIT"] = "2"
 
 def configure_tesseract():
     """Point pytesseract at the Tesseract found by config. Also used for scanned PDFs."""
-    if config.TESSERACT_CMD and config.TESSERACT_CMD.exists():
+    if config.TESSERACT_CMD:
         pytesseract.pytesseract.tesseract_cmd = str(config.TESSERACT_CMD)
-        if config.TESSDATA_PREFIX and config.TESSDATA_PREFIX.exists():
+        if config.TESSDATA_PREFIX:
             os.environ["TESSDATA_PREFIX"] = str(config.TESSDATA_PREFIX)
 
 
@@ -31,7 +31,7 @@ class ImageProcessor:
         if ext not in self.supported_extensions:
             raise ValueError(f"Unsupported image extension: {ext}")
 
-        if not config.TESSERACT_CMD or not config.TESSERACT_CMD.exists():
+        if not config.TESSERACT_CMD:
             raise RuntimeError(
                 "Tesseract executable not found. Please install Tesseract-OCR or place "
                 "tesseract.exe inside 'caecus/bin/Tesseract-OCR/'."
@@ -67,7 +67,3 @@ class ImageProcessor:
 
         return text.strip()
 
-
-if __name__ == "__main__":
-    processor = ImageProcessor()
-    print("✓ ImageProcessor ready.")

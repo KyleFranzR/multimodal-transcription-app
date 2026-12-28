@@ -12,7 +12,7 @@ MAIN_MODEL_DIR = Path(__file__).resolve().parents[1] / "models" / "main"
 
 DEFAULTS = {
     # Recognizer
-    "num_threads": 4,  # the Raspberry Pi 5 has 4 cores; the two passes never run at the same time
+    "num_threads": 2,  # the two passes run side by side: 2 + 2 threads = the 4 cores of the Raspberry Pi 5
     "feature_dim": 80,
     "decoding_method": "greedy_search",  # or "modified_beam_search" (slower, little gain for this model)
     "max_active_paths": 4,  # beam width; lower is faster
@@ -28,7 +28,7 @@ DEFAULTS = {
     "second_pass": {
         "enabled": True,
         "dir": "second_pass",
-        "num_threads": 4,
+        "num_threads": 2,
         "decoding_method": "modified_beam_search",  # or "greedy_search" (faster)
         "max_active_paths": 4,
         "blank_penalty": 0.0,
