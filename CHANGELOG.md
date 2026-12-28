@@ -14,6 +14,7 @@
 * The model's `recommended_settings.json` is read automatically (streaming blank penalty 0.5, tail padding 0.66 s, second-pass blank penalty 0.0).
 
 ### Changed
+* Speech recognition uses 4 threads (was 2), to use all cores of the Raspberry Pi 5.
 * Speech is split into sentences at pauses. Each sentence gets a capital letter and an ending mark (and English "i" becomes "I"), for live dictation and for audio and video files.
 * Speech recognition uses greedy search (`greedy_search`; beam search gave no real gain for the model) and waits 0.66 s of silence at the end so the last word is not cut off.
 * Recognizer, endpoint and punctuation settings are in `caecus/services/asr_settings.py` and can be overridden per model with an `asr.json` next to the model files.
@@ -27,6 +28,8 @@
 * Less work on the Raspberry Pi: the speech model loads once in the background, a spoken recording is transcribed once instead of twice, paused previews no longer redraw constantly, video preview resizes on a single thread, and very large photos can no longer be zoomed until memory runs out.
 
 ### Fixed
+* Perfectly silent gaps in audio and video files could add words that were not said ("and then"). Inaudible noise (`dither`) is now added before recognition.
+* `capture_latency` in the model's `asr.json` was ignored by the recorder.
 * Live dictation boosted the end of a recording differently from the rest, which could change how the last seconds were heard.
 * Pauses were never used as sentence ends, so a long recording was one unbroken stream.
 * Audio and video transcripts no longer lose the end of the last word.

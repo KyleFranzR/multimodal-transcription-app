@@ -21,9 +21,18 @@ class StreamSession:
         self._chunk = max(1, int(sample_rate * settings["feed_chunk_seconds"]))
         self._padding = int(sample_rate * settings["tail_padding_seconds"])
         self._endpoints = bool(settings["enable_endpoint"])
+        self._dither = float(settings["dither"])
+        self._rng = np.random.default_rng(0)  # fixed seed: the same file always gives the same text
         self._format = formatter
         self._sentences = []
         self._partial = ""
+
+    def _add_dither(self, samples):
+        """Add inaudible noise. The model invents words ("and then") in perfectly silent (all-zero) audio."""
+        samples = np.asarray(samples, dtype=np.float32)
+        if self._dither <= 0:
+            return samples
+        return samples + self._dither * self._rng.standard_normal(len(samples), dtype=np.float32)
 
     def _raw(self):
         result = self._recognizer.get_result(self._stream)
@@ -59,15 +68,15 @@ class StreamSession:
         for start in range(0, len(samples), self._chunk):
             if is_cancelled is not None and is_cancelled():
                 return
-            piece = samples[start:start + self._chunk]
+            piece = self._add_dither(samples[start:start + self._chunk])
             if self._second is not None:
-                self._segment.append(np.asarray(piece, dtype=np.float32))
+                self._segment.append(piece)
             self._stream.accept_waveform(self._rate, piece)
             self._decode()
 
     def finish(self):
         """No more audio: flush the last words and return the whole text."""
-        self._stream.accept_waveform(self._rate, np.zeros(self._padding, dtype=np.float32))
+        self._stream.accept_waveform(self._rate, self._add_dither(np.zeros(self._padding)))
         self._stream.input_finished()
         recognizer, stream = self._recognizer, self._stream
         while recognizer.is_ready(stream):
