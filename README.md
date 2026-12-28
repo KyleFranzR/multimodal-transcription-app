@@ -6,7 +6,7 @@ Transcribes spoken speech and files such as documents, image, video, and audio.
 ## Features
 
 * **Speech Transcription:** Record from a microphone and transcribe via `sherpa-onnx`.
-* **Multimodal File Processing:** Supports documents (`.txt`, `.docx`, `.pdf`), images (`.png`, `.jpg`, `.jpeg`, `.bmp` via Tesseract OCR), audio files (`.wav`, `.mp3`, `.ogg`), and video files (`.mp4`, `.mov`).
+* **Multimodal File Processing:** Supports documents (`.pdf`, `.doc`, `.docx`, `.ppt`, `.pptx`, `.txt`, `.html`), images (`.jpg`, `.png`, `.webp`, `.heic`, `.bmp` via Tesseract OCR), audio files (`.mp3`, `.wav`, `.m4a`, `.ogg`), and video files (`.mp4`, `.mov`, `.webm`).
 * **Grade 2 Braille:** Converts the text to contracted English or Filipino braille.
 * **Fully Offline & Edge-Native:** Designed for local inference with zero cloud dependency.
 
@@ -205,7 +205,7 @@ To test in a window instead of fullscreen, set `CAECUS_GEOMETRY`, for example `C
 | Feature | Status |
 |---|---|
 | Live microphone transcription | Yes |
-| Image, document (including Word tables) and audio files | Yes |
+| Image, document (including tables) and audio files | Yes. Text inside pictures in Office and HTML files is not read |
 | Video files | Yes |
 | Preview before converting | Full-screen step |
 | Copy and save the text | Yes |

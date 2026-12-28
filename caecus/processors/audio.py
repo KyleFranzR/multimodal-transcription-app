@@ -55,7 +55,7 @@ def read_audio(path):
 class AudioProcessor:
     """Speech to text for audio files and for the sound of video files."""
 
-    supported_extensions = {".wav", ".mp3", ".ogg", ".mp4", ".mov", ".avi", ".mkv"}
+    supported_extensions = {".wav", ".mp3", ".m4a", ".ogg", ".mp4", ".mov", ".webm", ".avi", ".mkv"}
 
     def __init__(self, asr_service):
         self.asr_service = asr_service

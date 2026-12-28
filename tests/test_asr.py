@@ -59,7 +59,7 @@ def test_sentences_stay_in_order(asr):
     assert text.startswith(single) and text.endswith(single) and text.count(".") == 3
 
 
-@pytest.mark.parametrize("name", ["speech.mp3", "speech.ogg", "video.mp4", "video.mov"])
+@pytest.mark.parametrize("name", ["speech.mp3", "speech.m4a", "speech.ogg", "video.mp4", "video.mov", "video.webm"])
 def test_formats(asr, name):
     progress = []
     text = AudioProcessor(asr).process(f"storage/samples/{name}", progress.append)

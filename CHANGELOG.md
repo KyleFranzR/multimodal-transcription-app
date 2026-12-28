@@ -21,6 +21,11 @@
 * Grade 2 (contracted) braille through liblouis: Unified English Braille and Filipino. Filipino needs liblouis 3.28 or newer; Raspberry Pi OS Bookworm packages 3.24 (see the README).
 * **Auto / English / Filipino** choice on the Braille screen. Auto picks a language per paragraph by counting common words.
 
+**File types**
+* PowerPoint (`.ppt`, `.pptx`), Word 97-2003 (`.doc`), web pages (`.html`), WebP and HEIC images, M4A audio and WebM video. For these documents the preview shows the text that will be converted.
+  * PowerPoint: text boxes, tables and grouped shapes, without speaker notes.
+  * `.doc` and `.ppt` files are read directly, so Office or LibreOffice is not needed. Files from Office 95 or older must be saved again as `.docx` or `.pptx`.
+
 **App**
 * `main.py` launcher in the project root.
 

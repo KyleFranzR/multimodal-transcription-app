@@ -15,6 +15,9 @@ from caecus.ui.widgets import Card, Waveform, primary_button, secondary_button
 cv2.setNumThreads(1)  # more threads only add CPU load when resizing small preview frames
 
 MAX_TEXT_CHARS = 3000
+TEXT_LABELS = {".doc": "Word document", ".docx": "Word document",
+               ".ppt": "PowerPoint slides", ".pptx": "PowerPoint slides",
+               ".html": "Web page", ".htm": "Web page"}
 MAX_IMAGE_PIXELS = 16_000_000  # largest zoomed picture to build; more can exhaust the Pi's memory
 VIDEO_BOX = (480, 150)  # fixed preview size (logical px, 16:9)
 HEADINGS = {
@@ -199,7 +202,9 @@ class PreviewScreen(Screen):
         canvas.configure(scrollregion=(0, 0, max(canvas_w, width), max(canvas_h, height)))
 
     def _render_image(self, size):
-        src = Image.open(self.path)
+        from caecus.processors.image import open_image
+
+        src = open_image(self.path)
         fmt = (src.format or self.path.suffix.lstrip(".")).upper()
         self._image_original = ImageOps.exif_transpose(src).copy()
         self._image_zoom = 1.0
@@ -468,24 +473,27 @@ class PreviewScreen(Screen):
         self._render_pdf(size, doc=doc, label="Word document")
 
     def _render_text(self, size):
-        if self.path.suffix.lower() == ".docx":
-            import docx
-            text = "\n\n".join(p.text for p in docx.Document(self.path).paragraphs if p.text.strip())
-            label = "Word document"
-        else:
-            from caecus.processors.document import read_text_file
-            text = read_text_file(self.path)
-            label = "Text file"
+        from caecus.processors.text_blocks import text_blocks
+
+        parts, length, complete = [], 0, True
+        for block in text_blocks(self.path):
+            if length > MAX_TEXT_CHARS:
+                complete = False  # enough to fill the preview
+                break
+            parts.append(block)
+            length += len(block)
+        text = "\n\n".join(parts)
         shown = text[:MAX_TEXT_CHARS]
-        self.meta_label.configure(text=f"{label}  |  {len(text)} characters  |  {size}")
+        complete = complete and len(shown) == len(text)
+        label = TEXT_LABELS.get(self.path.suffix.lower(), "Text file")
+        self.meta_label.configure(text=f"{label}  |  {size}")
         paper = ctk.CTkFrame(self.body, fg_color=T.CARD, corner_radius=4, border_width=1, border_color=T.BORDER)
         paper.pack(fill="both", expand=True, padx=14, pady=14)
         box = ctk.CTkTextbox(paper, wrap="word", fg_color=T.CARD, text_color=T.TEXT, font=T.font(14))
         box.pack(fill="both", expand=True, padx=8, pady=8)
         box.insert("1.0", shown or "[ This file contains no text ]")
-        if len(text) > len(shown):
-            box.insert("end", f"\n\n[ Showing the first {len(shown)} of {len(text)} characters. "
-                              f"The full file is converted. ]")
+        if not complete:
+            box.insert("end", "\n\n[ Showing only the beginning. The full file is converted. ]")
         box.configure(state="disabled")
 
     # ---- audio / video -------------------------------------------------
@@ -615,14 +623,14 @@ class PreviewScreen(Screen):
         if not cap.isOpened():
             raise RuntimeError("the video could not be opened")
         fps = cap.get(cv2.CAP_PROP_FPS) or 0
-        frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        frames = max(0, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))  # negative when a WebM has no length
         width, height = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         ext = self.path.suffix.lstrip(".").upper()
         duration = frames / fps if fps and frames else 0.0
         shown = fmt_time(duration) if duration else "--:--"
         self.meta_label.configure(text=f"{ext} video  |  {shown}  |  {width} x {height}  |  {size}")
         self.wave = None
-        self._cap, self._fps, self._frames, self._last_frame = cap, fps, frames, -1
+        self._cap, self._fps, self._frames, self._last_frame = cap, fps, max(1, frames), -1
 
         controls = ctk.CTkFrame(self.body, fg_color=T.CARD, corner_radius=6)
         controls.pack(side="bottom", fill="x", padx=18, pady=(4, 10))
@@ -634,7 +642,7 @@ class PreviewScreen(Screen):
 
         try:
             if duration <= 0:
-                raise RuntimeError("could not read the video length")
+                raise RuntimeError("the file does not say how long it is")
             self._player = AudioPlayer(self.path, duration)  # sound only; the picture is drawn by us
         except Exception as exc:
             ctk.CTkLabel(controls, text=f"Playback preview unavailable ({exc}). You can still convert this file.",
@@ -771,7 +779,7 @@ class PreviewScreen(Screen):
         self.change_btn.configure(state="disabled")
         self.convert_btn.configure(text="Cancel", command=self._cancel,
                                    fg_color=T.DANGER, hover_color="#8F2B2B")
-        self.app.status.set("Converting...  0%", "warn")
+        self.app.status.set("Converting...", "warn")
         self._task = Task(self.app, self._work, on_progress=self._progress, on_done=self._done,
                           on_error=self._failed, on_cancel=self._cancelled)
         self._task.start()

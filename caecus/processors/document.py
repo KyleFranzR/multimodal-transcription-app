@@ -1,39 +1,16 @@
-import codecs
 from pathlib import Path
 
 import pytesseract
 from PIL import Image
 
 from caecus.processors.image import configure_tesseract
+from caecus.processors.text_blocks import EXTENSIONS, text_blocks
 
 MAX_SCAN_PIXELS = 2400  # longest side for OCR. Bigger is slow on the Pi; much smaller garbles small print
 
 
-def read_text_file(path) -> str:
-    """Text of a .txt file saved as UTF-8, UTF-16 (Notepad "Unicode") or Windows-1252."""
-    data = Path(path).read_bytes()
-    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        return data.decode("utf-16", errors="ignore")
-    text = data.decode("utf-8-sig", errors="ignore")
-    if text.isascii() and not data.isascii() and not data.startswith(codecs.BOM_UTF8):
-        text = data.decode("cp1252", errors="ignore")  # none of its accented letters were valid UTF-8
-    return text
-
-
-def _docx_blocks(document):
-    """Paragraphs and table rows, in the order they appear."""
-    from docx.table import Table
-    for block in document.iter_inner_content():
-        if not isinstance(block, Table):
-            yield block.text
-            continue
-        for row in block.rows:
-            cells = {cell._tc: cell.text.strip() for cell in row.cells}  # a merged cell is listed repeatedly
-            yield " | ".join(text for text in cells.values() if text)
-
-
 class DocumentProcessor:
-    supported_extensions = {".docx", ".pdf", ".txt"}
+    supported_extensions = {".pdf", *EXTENSIONS}
 
     def __init__(self):
         configure_tesseract()
@@ -46,17 +23,16 @@ class DocumentProcessor:
         ext = path.suffix.lower()
         if ext == ".pdf":
             return self._extract_pdf(path, progress_callback, is_cancelled)
-        if ext == ".txt":
-            text = read_text_file(path).strip()
-        elif ext == ".docx":
-            import docx
-            blocks = (block.strip() for block in _docx_blocks(docx.Document(path)))
-            text = "\n\n".join(block for block in blocks if block)
-        else:
+        if ext not in self.supported_extensions:
             raise ValueError(f"Unsupported document extension: {ext}")
+        blocks = []
+        for block in text_blocks(path):
+            if is_cancelled and is_cancelled():
+                return ""
+            blocks.append(block)
         if progress_callback:
             progress_callback(1.0)
-        return text
+        return "\n\n".join(blocks)
 
     def _extract_pdf(self, path: Path, progress_callback, is_cancelled) -> str:
         import pymupdf

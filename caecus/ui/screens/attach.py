@@ -20,10 +20,12 @@ def _types(label, exts):
 
 
 CATEGORIES = (
-    ("image", "Images", ".bmp, .jpeg, .png", _types("Images", (".bmp", ".jpeg", ".jpg", ".png"))),
-    ("document", "Documents", ".txt, .docx, .pdf", _types("Documents", (".txt", ".docx", ".pdf"))),
-    ("audio", "Audio", ".wav, .mp3, .ogg", _types("Audio", (".wav", ".mp3", ".ogg"))),
-    ("video", "Video", ".mp4, .mov", _types("Video", (".mp4", ".mov"))),
+    ("image", "Images", ".jpg, .png, .webp, .heic, .bmp",
+     _types("Images", (".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".bmp"))),
+    ("document", "Documents", ".pdf, .doc, .docx, .ppt, .pptx,\n.txt, .html",
+     _types("Documents", (".pdf", ".doc", ".docx", ".ppt", ".pptx", ".txt", ".html", ".htm"))),
+    ("audio", "Audio", ".mp3, .wav, .m4a, .ogg", _types("Audio", (".mp3", ".wav", ".m4a", ".ogg"))),
+    ("video", "Video", ".mp4, .mov, .webm", _types("Video", (".mp4", ".mov", ".webm"))),
 )
 
 
@@ -70,7 +72,8 @@ class AttachScreen(Screen):
         browse.pack(side="right")
         name = ctk.CTkLabel(card, text=label, font=T.font(18, "bold"), text_color=T.TEXT, anchor="w")
         name.pack(fill="x", padx=14, pady=(14, 0))
-        fmt = ctk.CTkLabel(card, text=formats, font=T.font(13), text_color=T.MUTED, anchor="w")
+        fmt = ctk.CTkLabel(card, text=formats, font=T.font(13), text_color=T.MUTED, anchor="w",
+                           justify="left")
         fmt.pack(fill="x", padx=14, pady=(6, 0))
         make_tappable(lambda k=kind, t=types: self._browse(k, t), card, top, browse, name, fmt)
 

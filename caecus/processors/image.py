@@ -17,9 +17,17 @@ def configure_tesseract():
             os.environ["TESSDATA_PREFIX"] = str(config.TESSDATA_PREFIX)
 
 
+def open_image(path):
+    """Image.open that can also read the HEIC photos of iPhones."""
+    if Path(path).suffix.lower() in (".heic", ".heif"):
+        import pillow_heif
+        pillow_heif.register_heif_opener()
+    return Image.open(path)
+
+
 class ImageProcessor:
     def __init__(self):
-        self.supported_extensions = {".png", ".jpg", ".jpeg", ".bmp"}
+        self.supported_extensions = {".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif", ".bmp"}
         configure_tesseract()
 
     def process(self, file_path: str, progress_callback=None, is_cancelled=None) -> str:
@@ -43,7 +51,7 @@ class ImageProcessor:
         if progress_callback:
             progress_callback(0.2)
 
-        with Image.open(path) as img:
+        with open_image(path) as img:
             img = ImageOps.exif_transpose(img)  # honour camera rotation
             if img.mode in ("RGBA", "LA", "P"):
                 img = img.convert("RGBA")
